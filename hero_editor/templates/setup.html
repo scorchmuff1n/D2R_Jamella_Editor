@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block body %}
+<div class="panel narrow">
+<div class="panel-h">Setup</div>
+<form method="post" class="stack">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Game install folder (read only - never written)<input name="game_dir" size="70" value="{{ settings.game_dir }}"></label>
+<label>Save folder<input name="save_dir" size="70" value="{{ settings.save_dir }}"></label>
+<label class="chk"><input type="checkbox" name="extract" value="1" checked> Read game tables (experience, class stats, waypoint/quest/skill names, item and affix tables) from the install into a local cache</label>
+<button class="btn primary">Save settings</button>
+</form>
+<div class="panel-h" style="margin-top:18px">Game art (optional)</div>
+<p>Skill icons and inventory item graphics are decoded from your own install's .sprite files into the editor cache (read-only; nothing is written to the game folder, no game art ships with the editor).
+Status: {% if art.status.running %}running…{% elif art.ok %}{{ art.skills|length }} skill icons, {{ art['items']|length }} item graphics, {{ art.portraits|length }}/8 class portraits{% if art.problems %} <small class="muted">({{ art.problems[:6]|join('; ') }})</small>{% endif %}{% elif art.status.error %}failed: {{ art.status.error }}{% else %}not extracted{% endif %}</p>
+<p class="hint portrait-status">Class portraits: {% if art.portraits|length == 8 %}all 8 read from your install.{% elif art.ok %}{{ art.portraits|length }} read from your install (classic character-select art, <code>data/global/ui/frontend/*nu3.dc6</code>); {{ 8 - art.portraits|length }} class(es) use a generated sigil - see the notes above (e.g. the Warlock's character-select files in D2R 3.3 are copies of the Necromancer's).{% else %}generated sigils are shown until the game art is extracted.{% endif %}</p>
+<form method="post" action="{{ url_for('art_extract') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">Extract game art now</button></form>
+<p class="muted">Editor data (settings, cache, staging copies, backups) is kept outside the game and save folders.</p></div>
+{% endblock %}

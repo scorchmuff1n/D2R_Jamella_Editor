@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block body %}
+<div class="panel narrow">
+<div class="panel-h">Create character</div>
+<p class="muted">Built from a validated v105 template (never from scratch). The file is only written when you press Save on the next page.</p>
+<form method="post" class="stack"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Name (2-15 letters, at most one - or _)<input name="name" maxlength="15" value="{{ form.get('name','') }}" required></label>
+<label>Class<select name="class_id">{% for n in D.CLASS_NAMES %}<option value="{{ loop.index0 }}" {% if form.get('class_id')|string == loop.index0|string %}selected{% endif %}>{{ n }}{% if loop.index0 == 7 %} (Reign of the Warlock){% endif %}</option>{% endfor %}</select></label>
+<label>Mode<select name="mode"><option value="3">Reign of the Warlock (DLC owned)</option><option value="2">Lord of Destruction (no Warlock)</option></select></label>
+<div class="row"><label class="chk"><input type="radio" name="hardcore" value="0" checked> Softcore</label>
+<label class="chk"><input type="radio" name="hardcore" value="1"> Hardcore</label></div>
+<button class="btn primary">Create (staging)</button></form></div>
+{% endblock %}

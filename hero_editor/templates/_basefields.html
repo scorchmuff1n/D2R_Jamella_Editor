@@ -1,0 +1,70 @@
+{# Base quality / bonuses fields, shared by "Create" (runeword, normal base) and the item editor.
+   bo = IG.base_options(...), cur = IG.current_bonuses(...) or none #}
+{% macro valsel(name, m, cur=None) -%}
+{% if m.hi - m.lo <= 300 %}<select name="{{ name }}" class="vsel" aria-label="{{ m.code }} value">{% for v in range(m.hi, m.lo - 1, -1) %}<option value="{{ v }}"{% if cur is not none and cur == v %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+{% else %}<input name="{{ name }}" type="number" min="{{ m.lo }}" max="{{ m.hi }}" value="{{ cur if cur is not none else m.hi }}" class="n3">{% endif %}
+{%- endmacro %}
+
+{% macro base_fields(bo, cur=None, eth=False, show_quality=True) -%}
+{% set curq = 'superior' if cur and cur.superior else 'normal' %}
+{% if show_quality %}
+<fieldset class="fs"><legend>Quality</legend>
+ <label class="chk"><input type="radio" name="quality" value="normal"{% if curq == 'normal' %} checked{% endif %}> Normal</label>
+ <label class="chk"><input type="radio" name="quality" value="superior"{% if curq == 'superior' %} checked{% endif %}> Superior</label>
+ {% if bo.eth_ok %}<label class="chk"><input type="checkbox" name="ethereal" value="1"{% if eth %} checked{% endif %}> Ethereal</label>{% endif %}
+ {% if bo.superior %}
+ <div class="opts sup-opts">
+  <div class="hint">Superior bonus (QualityItems.txt rows for {{ bo.superior_cat }}; used when Superior is chosen):</div>
+  {% for o in bo.superior %}
+  <label class="opt{% if not o.ok %} dis{% endif %}"><input type="radio" name="sup_row" value="{{ o.id }}"{% if cur and cur.superior and cur.sup_row == o.id %} checked{% elif not cur and loop.first %} checked{% endif %}{% if not o.ok %} disabled{% endif %}>
+   {% for m in o.mods %}<span class="mod">{{ m.code }} {% if m.lo != m.hi %}{{ valsel('sv_' ~ o.id ~ '_' ~ loop.index0, m, cur.vals.get(m.row) if cur and cur.superior and cur.sup_row == o.id else none) }}{% else %}{{ m.lo }}{% endif %}</span>{% if not loop.last %} + {% endif %}{% endfor %}
+  </label>{% endfor %}
+ </div>
+ {% elif not bo.has_quality_table %}<div class="hint">QualityItems.txt is not loaded: superior items get no superior bonus rows (re-read game data on Setup).</div>{% endif %}
+</fieldset>
+{% endif %}
+
+<fieldset class="fs"><legend>Base bonuses <span class="legal">game-legal only</span></legend>
+ {% if bo.auto %}
+ <div class="hint">AutoMagic.txt group {{ bo.auto_group }} - one of these (saved in the item's class auto-affix field):</div>
+ <div class="opts">
+  <label class="opt"><input type="radio" name="auto_id" value=""{% if not cur or cur.auto_id is none %} checked{% endif %}> none</label>
+  {% for o in bo.auto %}
+  <label class="opt{% if not o.ok %} dis{% endif %}"><input type="radio" name="auto_id" value="{{ o.id }}"{% if cur and cur.auto_id == o.id %} checked{% endif %}{% if not o.ok %} disabled{% endif %}>
+   <b>{{ o.n }}</b> {% for m in o.mods %}<span class="mod">{{ m.code }}{% if m.par %} [{{ m.par }}]{% endif %} {% if m.lo != m.hi %}{{ valsel('av_' ~ o.id ~ '_' ~ loop.index0, m, cur.vals.get(m.row) if cur and cur.auto_id == o.id else none) }}{% else %}{{ m.lo }}{% endif %}</span>{% endfor %}
+   {% if o.rl %}<small>req lvl {{ o.rl }}</small>{% endif %}{% if not o.ok %}<small> - {{ o.why }}</small>{% endif %}
+  </label>{% endfor %}
+ </div>
+ {% else %}
+ <div class="hint">{% if not bo.has_automagic_table %}AutoMagic.txt is not loaded.{% else %}The game tables give this base no AutoMagic group (its "auto prefix" is empty).{% endif %}</div>
+ {% endif %}
+ {% if bo.staff_skills %}
+ {% set have = {} %}{% if cur %}{% for sid, lv in cur.staff %}{% set _ = have.update({sid: lv}) %}{% endfor %}{% endif %}
+ <div class="hint">Class skills from ItemTypes.txt StaffMods = <b>{{ bo.staff_class }}</b>: up to {{ bo.staff_max }} skills, +1..+{{ bo.staff_lvl }} each.</div>
+ <div class="skillcheck" data-max="{{ bo.staff_max }}">
+  {% for sk in bo.staff_skills %}{% if loop.first or sk.tree != loop.previtem.tree %}<div class="tree-h">{{ bo.tree_names[sk.tree - 1] if bo.tree_names and bo.tree_names|length >= sk.tree else 'Tree ' ~ sk.tree }}</div>{% endif %}
+  <label class="opt sm"><input type="checkbox" name="sk" value="{{ sk.id }}"{% if sk.id in have %} checked{% endif %}> {{ sk.n }}
+   <select name="skl_{{ sk.id }}" class="vsel" aria-label="{{ sk.n }} level">{% for v in range(1, bo.staff_lvl + 1) %}<option value="{{ v }}"{% if have.get(sk.id) == v %} selected{% endif %}>+{{ v }}</option>{% endfor %}</select></label>
+  {% endfor %}
+ </div>
+ {% else %}
+ <div class="hint">No class skills: the item type has no StaffMods class in ItemTypes.txt.</div>
+ {% endif %}
+</fieldset>
+{%- endmacro %}
+
+{% macro adv_rows(stats, n=3) -%}
+<details class="adv"><summary>Advanced: add any property <span class="warn-tag">non-standard, may not survive in game</span></summary>
+ <p class="hint">Written into the item's property list and checked against the save bit widths. The game would never roll these on this item; it may remove or reject them. Unverified in game.</p>
+ {% for k in range(n) %}
+ <div class="row wrap advrow">{{ _combo('adv_stat_' ~ k, o_stats(stats)) }}
+  param <input name="adv_param_{{ k }}" type="number" min="0" value="0" class="n3" aria-label="param">
+  value <input name="adv_v0_{{ k }}" type="number" class="n3" aria-label="value"><input name="adv_v1_{{ k }}" type="number" class="n3" placeholder="2nd" aria-label="2nd value"><input name="adv_v2_{{ k }}" type="number" class="n3" placeholder="3rd" aria-label="3rd value"></div>
+ {% endfor %}
+</details>
+{%- endmacro %}
+
+{% macro _combo(name, options) -%}
+<select name="{{ name }}" class="combo grow" data-placeholder="Search properties (e.g. attack speed, ias, resist)"><option value="">(none)</option>
+{% for o in options %}<option value="{{ o.v }}" data-k="{{ o.k }}" data-meta="{{ o.m }}">{{ o.t }}</option>{% endfor %}</select>
+{%- endmacro %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_portrait.html" import portrait with context %}
+{% block body %}
+<div class="panel">
+<div class="panel-h">Characters in {{ settings.save_dir }}
+ <form method="post" action="{{ url_for('extract') }}" class="inline right"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm">Re-read game data</button></form></div>
+<table class="tbl"><tr><th>File</th><th>Name</th><th>Class</th><th>Level</th><th>Mode</th><th>HC</th><th></th></tr>
+{% for ch in chars %}<tr>
+<td>{{ ch.file }}</td>
+{% if ch.ok %}<td><span class="cname-row">{{ portrait(ch.cls, true) }}{{ ch.name }}</span></td><td>{{ ch.cls }}</td><td>{{ ch.level }}</td><td>{{ ch.mode }}</td><td>{{ 'yes' if ch.hardcore else '' }}</td>
+<td class="actions"><a class="btn sm" href="{{ url_for('view', filename=ch.file) }}">view</a>
+<form method="post" action="{{ url_for('open_char') }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="filename" value="{{ ch.file }}"><button class="btn sm primary">edit (staging copy)</button></form></td>
+{% else %}<td colspan="6" class="err">cannot read: {{ ch.error }}</td>{% endif %}
+</tr>{% else %}<tr><td colspan="7">No .d2s files found.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

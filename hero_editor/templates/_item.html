@@ -1,0 +1,28 @@
+{% macro tile(it, token, extra_style='', selid=None) -%}
+<a class="it {{ it.qcls }}{% if 'ethereal' in it.extra %} eth{% endif %}{% if it.img %} has-img{% endif %}{% if selid and selid == it.uid %} sel{% endif %}" href="?sel={{ it.uid }}#items" style="{{ extra_style }}" data-uid="{{ it.uid }}" data-movable="{{ 1 if it.movable else 0 }}" data-name="{{ it.title }}" data-w="{{ it.w }}" data-h="{{ it.h }}" aria-label="{{ it.title }}{% if it.sub %} ({{ it.sub }}){% endif %} - {{ it.qname }}">
+{%- if it.img %}<img class="it-img" src="{{ url_for('art_file', kind='items', name=it.img.split('/')[1]) }}" alt="" loading="lazy">{% endif -%}
+<span class="it-n">{{ it.title }}</span>{% if it.h > 1 or it.w > 1 %}<span class="it-c">{{ it.code }}</span>{% endif %}
+<span class="tipsrc" hidden><span class="t-name {{ it.qcls }}">{{ it.title }}</span>{% if it.sub %}<span class="t-name {{ it.qcls }}">{{ it.sub }}</span>{% endif %}
+{%- for l in it.tipbase %}<span class="t-base">{{ l }}</span>{% endfor -%}
+{%- for l in it.tip %}<span class="t-prop">{{ l }}</span>{% endfor -%}
+{%- for l in it.tipflags %}<span class="t-prop">{{ l }}</span>{% endfor -%}
+{%- if it.tipkids %}<span class="t-base">{{ it.tipkids|join(' · ') }}</span>{% endif -%}
+<span class="t-hint">{{ it.qname }} · {{ it.code }} · click to edit · right-click for actions</span></span></a>
+{%- endmacro %}
+{# searchable picker: a normal <select class="combo">; app.js turns it into a type-to-filter box #}
+{% macro combo(name, options, selected=None, placeholder='Type to search…', autosubmit=False, empty=None, label='', form=None, cls='') -%}
+<select name="{{ name }}" class="combo {{ cls }}" data-placeholder="{{ placeholder }}"{% if autosubmit %} data-autosubmit="1"{% endif %}{% if label %} aria-label="{{ label }}"{% endif %}{% if form %} form="{{ form }}"{% endif %}>
+{% if empty is not none %}<option value="">{{ empty }}</option>{% endif %}
+{% for o in options %}<option value="{{ o.v }}"{% if selected is not none and o.v|string == selected|string %} selected{% endif %}{% if o.dis %} disabled{% endif %} data-k="{{ o.k }}" data-meta="{{ o.m }}">{{ o.t }}</option>{% endfor %}
+</select>
+{%- endmacro %}
+
+
+{% macro rowinput(r, style='number') -%}
+{%- if r.cls -%}
+<select name="v_{{ r.row }}" class="clspick" title="+{{ r.lv }} to [Class] Skill Levels - the game rolls the class when it drops"><option value="">Random class</option>{% for k, n in r.cls %}<option value="{{ k }}">+{{ r.lv }} to {{ n }} Skill Levels</option>{% endfor %}</select>
+{%- elif not r.var -%}fixed
+{%- elif style == 'select' -%}<select name="v_{{ r.row }}">{% for v in range(r.hi, r.lo - 1, -1) %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select>
+{%- else -%}<input name="v_{{ r.row }}" type="number" min="{{ r.lo }}" max="{{ r.hi }}" placeholder="{{ r.hi if style == 'number' else 'roll' }}" class="n3">
+{%- endif -%}
+{%- endmacro %}

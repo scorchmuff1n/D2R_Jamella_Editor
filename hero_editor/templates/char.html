@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% from "_portrait.html" import portrait with context %}
+{% block title %}{{ c.name }} - {{ app_name }}{% endblock %}
+{% block mainclass %}ws{% endblock %}
+{% macro hid() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+{% block body %}
+{% set ro = '' if token else 'disabled' %}
+{% set ld = c.last_difficulty %}
+{% set lvl = c.get_stat('Level') %}
+<div class="actionbar">
+ <div class="who"><span class="cname">{{ c.name }}</span><span class="csub">{{ c.class_name }} · level {{ lvl }} · {{ c.mode_name }}</span></div>
+ <div class="acts">
+  <a class="btn" href="{{ url_for('index') }}" title="Open another character">Open…</a>
+  {% if token %}
+  <form method="post" action="{{ url_for('save', token=token) }}" class="inline">{{ hid() }}<button class="btn primary" title="Back up the save folder, validate, then write">Save</button></form>
+  <form method="post" action="{{ url_for('reload', token=token) }}" class="inline" onsubmit="return confirm('Drop all unsaved staging edits and reload from disk?')">{{ hid() }}<button class="btn" {% if not meta.source %}disabled title="new character - nothing to reload"{% endif %}>Reload</button></form>
+  <form method="post" action="{{ url_for('discard', token=token) }}" class="inline" onsubmit="return confirm('Close and discard the staging copy? Unsaved edits are lost.')">{{ hid() }}<button class="btn">Close</button></form>
+  {% else %}
+  <form method="post" action="{{ url_for('open_char') }}" class="inline">{{ hid() }}<input type="hidden" name="filename" value="{{ filename }}"><button class="btn primary">Edit (staging copy)</button></form>
+  <a class="btn" href="{{ url_for('index') }}">Close</a>
+  {% endif %}
+ </div>
+ <div class="note">{% if token %}Editing a staging copy{% if meta.source %} of {{ meta.source }}{% else %} (new character, not yet saved){% endif %} - nothing touches your save until Save.{% else %}Read-only view of {{ filename }}.{% endif %}</div>
+</div>
+{% for w in c.warnings %}<div class="flash error">{{ w }}</div>{% endfor %}
+
+<nav class="tabs" role="tablist">
+{% for k, label in (('stats','Stats'),('skills','Skills'),('items','Inventory'),('waypoints','Waypoints'),('quests','Quests'),('merc','Mercenary')) %}
+<a href="#{{ k }}" class="tab-btn" data-tab="{{ k }}" role="tab">{{ label }}</a>{% endfor %}
+</nav>
+
+{# ================================================================ STATS #}
+{% macro resetbtns(where) -%}
+{% if token %}<form method="post" action="{{ url_for('edit_reset', token=token) }}" class="row wrap resetrow">{{ hid() }}
+ <span class="muted">Respec (like Akara, no token):</span>
+ {% if where != 'skills' %}<button class="btn sm" name="what" value="stats" onclick="return confirm('Reset attributes to the class base and return all stat points?')">Reset stats</button>{% endif %}
+ {% if where != 'stats' %}<button class="btn sm" name="what" value="skills" onclick="return confirm('Set every skill to 0 and return all skill points?')">Reset skills</button>{% endif %}
+ <button class="btn sm danger" name="what" value="all" onclick="return confirm('Reset attributes AND skills and return all points?')">Reset all</button></form>{% endif %}
+{%- endmacro %}
+<section class="tab" id="tab-stats" data-tab="stats">
+{% if token %}<form id="sheetform" method="post" action="{{ url_for('edit_sheet', token=token) }}">{{ hid() }}</form>{% endif %}
+<div class="stats-grid">
+ <div class="col">
+  <div class="panel portrait">
+   {{ portrait(c.class_name) }}
+   <div class="flags">
+    <span class="flag {{ 'on' if c.hardcore }}">Hardcore</span>
+    <span class="flag {{ 'on warn' if c.died }}">Died</span>
+    <span class="flag {{ 'on' if c.ladder }}">Ladder</span>
+    <span class="flag on">{{ c.mode_name }}</span>
+   </div>
+  </div>
+  <div class="panel">
+   <div class="panel-h">File info</div>
+   <dl class="kv">
+    <dt>Save version</dt><dd>{{ fileinfo.version }}</dd>
+    <dt>File size</dt><dd>{{ fileinfo.size }} bytes</dd>
+    <dt>Checksum</dt><dd class="mono">{{ fileinfo.checksum }}</dd>
+    <dt>Map id</dt><dd class="mono">{{ fileinfo.map_seed }}</dd>
+    <dt>Progression</dt><dd>{{ c.progression }} ({{ D.DIFFICULTIES[R.unlocked_difficulties(c)] }} unlocked)</dd>
+   </dl>
+  </div>
+ </div>
+
+ <div class="col">
+  <div class="panel">
+   <div class="panel-h">Name</div>
+   {% if token %}<form method="post" action="{{ url_for('edit_rename', token=token) }}" class="row">{{ hid() }}
+    <input name="name" maxlength="15" value="{{ c.name }}" class="grow" aria-label="Character name"><button class="btn">Rename</button></form>
+    <p class="hint">Renaming saves a new file under the new name; the original file is left untouched.</p>
+   {% else %}<div class="big">{{ c.name }}</div>{% endif %}
+  </div>
+  <div class="panel">
+   <div class="panel-h">Class</div><div class="big">{{ c.class_name }}</div>
+  </div>
+  <div class="panel">
+   <div class="panel-h">Level</div>
+   <div class="row">
+    <label class="lbl">Level <input name="level" form="sheetform" type="number" min="1" max="99" value="{{ lvl }}" {{ ro }} class="n3"></label>
+    {% if token %}<form method="post" action="{{ url_for('edit_sheet', token=token) }}" class="inline">{{ hid() }}<input type="hidden" name="level" value="99"><input type="hidden" name="auto_points" value="1"><button class="btn gold" title="Level 99, experience synced, points recalculated">Level 99</button></form>{% endif %}
+   </div>
+   <label class="lbl">Experience <input value="{{ c.get_stat('Experience') }}" disabled class="grow"></label>
+   <p class="hint">Experience is set automatically to the level's threshold.</p>
+  </div>
+  <div class="panel">
+   <div class="panel-h">Difficulty / starting town</div>
+   {% if token %}<form method="post" action="{{ url_for('edit_difficulty', token=token) }}" class="row">{{ hid() }}
+    <select name="diff" aria-label="Difficulty">{% for d in range(R.unlocked_difficulties(c) + 1) %}<option value="{{ d }}" {% if d == ld[0] %}selected{% endif %}>{{ D.DIFFICULTIES[d] }}</option>{% endfor %}</select>
+    <select name="act" aria-label="Act">{% for a in range(5) %}<option value="{{ a }}" {% if a == ld[1] %}selected{% endif %}>Act {{ a + 1 }}</option>{% endfor %}</select>
+    <button class="btn">Set</button></form>
+   {% else %}<div>{{ D.DIFFICULTIES[ld[0]] }} · Act {{ ld[1] + 1 }}</div>{% endif %}
+  </div>
+  <div class="panel">
+   <div class="panel-h">Life / Mana / Stamina</div>
+   <table class="tbl compact"><tr><th></th><th>Current</th><th>Max</th></tr>
+    <tr><td>Life</td><td>{{ c.get_stat('HP')//256 }}</td><td>{{ c.get_stat('MaxHP')//256 }}</td></tr>
+    <tr><td>Mana</td><td>{{ c.get_stat('Mana')//256 }}</td><td>{{ c.get_stat('MaxMana')//256 }}</td></tr>
+    <tr><td>Stamina</td><td>{{ c.get_stat('Stamina')//256 }}</td><td>{{ c.get_stat('MaxStamina')//256 }}</td></tr>
+   </table>
+   <p class="hint">Recomputed from level, Vitality and Energy when you apply the sheet (the game recalculates them on load).</p>
+  </div>
+ </div>
+
+ <div class="col">
+  <div class="panel">
+   <div class="panel-h">Gold</div>
+   <div class="row"><label class="lbl grow">Person (max {{ R.max_gold(lvl) }}) <input id="gold" name="gold" form="sheetform" type="number" min="0" max="{{ R.max_gold(lvl) }}" value="{{ c.get_stat('Gold') }}" {{ ro }}></label>
+    {% if token %}<button type="button" class="btn sm" data-fill="gold" data-value="{{ R.max_gold(lvl) }}">Max</button>{% endif %}</div>
+   <div class="row"><label class="lbl grow">Stash (max {{ R.MAX_STASH_GOLD }}) <input id="stashed_gold" name="stashed_gold" form="sheetform" type="number" min="0" max="{{ R.MAX_STASH_GOLD }}" value="{{ c.get_stat('StashedGold') }}" {{ ro }}></label>
+    {% if token %}<button type="button" class="btn sm" data-fill="stashed_gold" data-value="{{ R.MAX_STASH_GOLD }}">Max</button>{% endif %}</div>
+  </div>
+  <div class="panel">
+   <div class="panel-h">Attributes</div>
+   <div class="attrs">
+   {% for nm, key in (('Strength','strength'),('Dexterity','dexterity'),('Vitality','vitality'),('Energy','energy')) %}
+    <label class="lbl">{{ nm }} <input name="{{ key }}" form="sheetform" type="number" min="1" max="1023" value="{{ c.get_stat(nm) }}" {{ ro }} class="n4"></label>
+   {% endfor %}
+    <label class="lbl hl">Stat Points Left <input name="stat_points" form="sheetform" type="number" min="0" max="1023" value="{{ c.get_stat('StatPoints') }}" {{ ro }} class="n4"></label>
+    <label class="lbl hl">Skill Points Left <input name="skill_points" form="sheetform" type="number" min="0" max="255" value="{{ c.get_stat('SkillPoints') }}" {{ ro }} class="n4"></label>
+   </div>
+   {% set ep = R.earned_points(c, gd) %}{% set spt = R.spent_points(c, gd) %}{% set qr = R.quest_rewards_summary(c) %}
+   <table class="tbl compact breakdown">
+    <tr><th></th><th>Levels</th><th>Quests</th><th>Earned</th><th>Allocated</th></tr>
+    <tr><td>Stat</td><td>{{ ep.level_stat }}</td><td>{{ ep.quest_stat }}</td><td>{{ ep.stat }}</td><td>{{ spt.stat }}</td></tr>
+    <tr><td>Skill</td><td>{{ ep.level_skill }}</td><td>{{ ep.quest_skill }}</td><td>{{ ep.skill }}</td><td>{{ spt.skill }}</td></tr>
+   </table>
+   <p class="hint">Quest points: Lam Esen's Tome (+5 stat), Den of Evil, Radament's Lair (+1 skill each), The Fallen Angel (+2 skill), per difficulty. +{{ qr.res }} all resistances from Prison of Ice. Golden Bird life comes from the Potion of Life item (xyz), not from the save.</p>
+   {% if token %}
+   <label class="chk"><input type="checkbox" name="auto_points" value="1" form="sheetform" checked> Auto-calculate points left (earned minus allocated)</label>
+   <button class="btn primary" form="sheetform">Apply</button>{% endif %}
+   {{ resetbtns('stats') }}
+  </div>
+ </div>
+</div>
+</section>
+
+{# ================================================================ SKILLS #}
+<section class="tab" id="tab-skills" data-tab="skills">
+{% if token %}<form id="skillform" method="post" action="{{ url_for('edit_skills', token=token) }}">{{ hid() }}</form>{% endif %}
+{% set ep2 = R.earned_points(c, gd) %}
+{% set ns_ic = namespace(miss=0) %}{% for tree in skill_trees %}{% for sk in tree %}{% if sk.id is none or not art.skills.get(sk.id|string) %}{% set ns_ic.miss = ns_ic.miss + 1 %}{% endif %}{% endfor %}{% endfor %}
+{% if ns_ic.miss %}<div class="notice">Skill icons: {% if art.skills and ns_ic.miss %}{{ ns_ic.miss }} of this class's skills have no icon in the extracted art - lettered tiles shown for those. {% endif %}{% if art.status.running %}being extracted from your game install (read-only) - reload in a minute.{% elif art.status.error %}could not be read from your install ({{ art.status.error }}) - lettered tiles shown.{% elif art.ok and not art.skills %}none found in your install's data ({{ art.problems[:2]|join('; ') }}) - lettered tiles shown.{% elif not art.ok %}not extracted yet - lettered tiles shown. {% if token %}<form method="post" action="{{ url_for('art_extract') }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ url_for('edit', token=token) }}#skills"><button class="btn xs">Extract icons from my install</button></form>{% endif %}{% endif %}</div>{% endif %}
+<div class="skills-wrap" data-earned="{{ ep2.skill }}">
+ <div class="trees">
+ {% for tree in skill_trees %}{% set t = loop.index0 %}
+  <div class="panel tree tree{{ t }}">
+   <div class="panel-h">{{ tree_names[t] }}</div>
+   {% set rows = 10 if skills_generic else 6 %}
+   <div class="tree-grid" style="grid-template-rows:repeat({{ rows }}, auto)">
+   {% for sk in tree %}
+    <div class="sk" style="grid-row:{{ sk.row }};grid-column:{{ sk.col }}" data-i="{{ sk.i }}" data-name="{{ sk.name }}" data-rl="{{ sk.rl }}" tabindex="0" title="{{ sk.name }}{% if sk.rl %} (req. level {{ sk.rl }}){% endif %}">
+     {% set ico = art.skills.get(sk.id|string) if sk.id is not none else none %}
+     <div class="sk-icon{% if ico %} has-img{% endif %}">{% if ico %}<img src="{{ url_for('art_file', kind='skills', name=ico.split('/')[1]) }}" alt="" width="48" height="48" loading="lazy">{% else %}<span>{{ sk.name.split()|map('first')|join('')|upper|truncate(3, True, '') }}</span>{% endif %}</div>
+     <div class="sk-name">{{ sk.name }}</div>
+     <input class="sk-val" type="number" min="0" max="99" name="s_{{ sk.i }}" form="skillform" value="{{ sk.lvl }}" {{ ro }} aria-label="{{ sk.name }} level">
+    </div>
+   {% endfor %}
+   </div>
+  </div>
+ {% endfor %}
+ </div>
+ <div class="panel skill-detail">
+  <div class="panel-h">Selected skill</div>
+  <div id="skd-name" class="big">-</div>
+  <div id="skd-meta" class="hint">Click a skill tile.</div>
+  <input id="skd-slider" type="range" min="0" max="99" value="0" {{ ro }} aria-label="Selected skill level">
+  <div class="row"><span>Level</span><output id="skd-out">0</output></div>
+  <hr>
+  <div class="row"><span>Skill Points Remaining</span><b id="sk-left">{{ c.get_stat('SkillPoints') }}</b></div>
+  <p class="hint">Live estimate: earned {{ ep2.skill }} - allocated (applied when you press Apply with auto-calculate on).</p>
+  {% if token %}
+  <label class="chk"><input type="checkbox" name="auto_points" value="1" form="skillform" checked> Auto-calculate Skill Points Left</label>
+  <button class="btn primary" form="skillform" name="action" value="custom">Apply skills</button>
+  <hr>
+  <div class="row"><label class="lbl">Set all to <input name="all_value" form="skillform" type="number" min="0" max="99" value="20" class="n3"></label>
+   <button class="btn" form="skillform" name="action" value="set_all" onclick="return confirm('Set every skill of this class to this level?')">Set all</button></div>
+  {% endif %}
+  {{ resetbtns('skills') }}
+  <p class="hint">Hard skill points: the game itself allows up to 20 per skill; higher values are written but were not tested in game.{% if skills_generic %} Skill names and the tree layout come from the game tables - read them on the Setup page to replace the generic grid.{% endif %}</p>
+ </div>
+</div>
+</section>
+
+{# ================================================================ INVENTORY #}
+<section class="tab" id="tab-items" data-tab="items">
+{% include "items_section.html" %}
+</section>
+
+{# ================================================================ WAYPOINTS #}
+{% macro bulk(d=none, a=none, scope='') -%}
+{% if token %}<span class="bulk">{% if scope %}<small class="muted">{{ scope }}</small> {% endif %}<button type="button" class="btn xs" data-bulk="1" data-on="1"{% if d is not none %} data-d="{{ d }}"{% endif %}{% if a is not none %} data-a="{{ a }}"{% endif %}>Select all</button><button type="button" class="btn xs" data-bulk="1" data-on="0"{% if d is not none %} data-d="{{ d }}"{% endif %}{% if a is not none %} data-a="{{ a }}"{% endif %}>Clear all</button></span>{% endif %}
+{%- endmacro %}
+<section class="tab" id="tab-waypoints" data-tab="waypoints">
+<form method="post" id="wpform" class="bulkform" action="{{ url_for('edit_waypoints', token=token) if token else '' }}">{{ hid() }}<input type="hidden" name="diff" value="all"><input type="hidden" name="action" value="custom">
+<div class="panel bulkbar"><div class="row wrap"><b>All difficulties</b> {{ bulk(scope='') }}
+ {% if token %}<button class="btn primary">Apply waypoints</button> <span class="hint">Select all / Clear all only tick the boxes here; nothing changes until you press Apply (and then Save).</span>{% endif %}</div></div>
+{% for d in range(3) %}
+<div class="panel">
+<div class="panel-h">{{ D.DIFFICULTIES[d] }} {{ bulk(d) }}</div>
+<div class="cols5">{% for a in range(1, 6) %}<div><b class="acth">Act {{ a }}</b> {{ bulk(d, a) }}{% for i in range(R.WP_PER_ACT[a-1]) %}{% set idx = R.wp_index(a, i) %}
+<label class="chk"><input type="checkbox" name="wp_{{ d }}_{{ idx }}" value="1" data-d="{{ d }}" data-a="{{ a }}" {% if c.has_waypoint(d, idx) %}checked{% endif %} {{ ro }}> {{ gd.waypoint_name(idx) }}</label>{% endfor %}</div>{% endfor %}</div>
+</div>{% endfor %}
+{% if token %}<div class="row"><button class="btn primary">Apply waypoints</button></div>{% endif %}
+</form>
+</section>
+
+{# ================================================================ QUESTS #}
+<section class="tab" id="tab-quests" data-tab="quests">
+<form method="post" id="qform" class="bulkform" action="{{ url_for('edit_quests', token=token) if token else '' }}">{{ hid() }}<input type="hidden" name="diff" value="all"><input type="hidden" name="action" value="custom">
+<div class="panel bulkbar"><div class="row wrap"><b>All difficulties</b> {{ bulk(scope='') }}
+ {% if token %}<label class="chk"><input type="checkbox" name="auto_points" value="1" checked> Recalculate unspent points</label> <button class="btn primary">Apply quests</button>{% endif %}</div>
+ <p class="hint">Select all / Clear all only tick the boxes; Apply writes each quest with the in-game verified values (completed = 0x1001; Prison of Ice also sets Anya's scroll flag, 0x1181) and re-syncs progression and the starting act.</p></div>
+{% for d in range(3) %}
+<div class="panel">
+<div class="panel-h">{{ D.DIFFICULTIES[d] }} {{ bulk(d) }} <small>acts completed: {{ R.acts_completed(c, d) }}{% if R.difficulty_completed(c, d) %} · difficulty done{% endif %}</small></div>
+<div class="cols5">{% for a in range(1, 6) %}<div><b class="acth">Act {{ a }}</b> {{ bulk(d, a) }}{% for s in R.QUEST_SLOTS if s.act == a %}
+<label class="chk"><input type="checkbox" name="q_{{ d }}_{{ s.act }}_{{ s.slot }}" value="1" data-d="{{ d }}" data-a="{{ a }}" {% if R.quest_done(c, d, s) %}checked{% endif %} {{ ro }}> {{ gd.quest_name(s.act, s.slot) }}</label>{% endfor %}</div>{% endfor %}</div>
+</div>{% endfor %}
+{% if token %}<div class="row"><button class="btn primary">Apply quests</button></div>{% endif %}
+</form>
+{% if token %}<div class="panel"><div class="panel-h">Shortcut</div>{% for d in range(3) %}<form method="post" action="{{ url_for('edit_quests', token=token) }}" class="row">{{ hid() }}<input type="hidden" name="diff" value="{{ d }}"><input type="hidden" name="action" value="up_to_act"><input type="hidden" name="auto_points" value="1">
+{{ D.DIFFICULTIES[d] }}: complete all quests up to <select name="act">{% for a in range(6) %}<option value="{{ a }}">{{ 'none (reset)' if a == 0 else 'Act ' ~ a }}</option>{% endfor %}</select> <button class="btn">Apply</button></form>{% endfor %}</div>{% endif %}
+<p class="hint">Permanent quest rewards are applied per difficulty: Den of Evil +1, Radament +1, Fallen Angel +2 skill points; Lam Esen +5 stat points; Prison of Ice +10 all resistances (Anya's scroll flag). Golden Bird +20 life is not written into the save (D2R discards it) - drink a Potion of Life (xyz, addable on the Inventory tab). Item, gold, mercenary and one-time NPC service rewards are marked as used. Progression and the starting difficulty/act are re-synced after every quest edit.</p>
+</section>
+
+{# ================================================================ MERC #}
+<section class="tab" id="tab-merc" data-tab="merc">
+{% include "merc_section.html" %}
+</section>
+{% endblock %}
+
+{% block statusbar %}
+<footer class="statusbar">
+ <span title="file path">{{ fileinfo.path }}{% if fileinfo.staged %} <em>(staging copy shown)</em>{% endif %}</span>
+ <span>save v{{ fileinfo.version }}</span><span>checksum <span class="mono">{{ fileinfo.checksum }}</span></span><span>{{ fileinfo.size }} bytes</span>
+ <span>editor v{{ version }}</span><span>{{ gd.source }}</span>
+</footer>
+{% endblock %}

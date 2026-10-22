@@ -1,0 +1,136 @@
+/* v0.3.4 theme: golden-brown / black with polished-silver accents.
+   Loaded after style.css; redefines the palette and overrides the old teal accents.
+   Everything is CSS / inline SVG - no images, fonts or CDNs. */
+:root{
+ --bg:#0b0805; --bg2:#15100a; --panel:#1a130b; --panel2:#221910; --line:#3b2c19; --line2:#5a4628;
+ --text:#ece4d0; --muted:#b9bcc1;            /* silver secondary text */
+ --gold:#c9a45c; --gold2:#ecc979;
+ --teal:#c9a45c; --teal2:#e4e7eb;             /* old accent names now = gold / bright silver */
+ --silver:#c7cbd1; --silver2:#eef0f3; --silver3:#80858d;
+ --bevel:linear-gradient(180deg,#f2f3f5 0%,#a7abb2 38%,#dfe2e6 52%,#7c8189 100%);
+ --noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .25 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+html,body{background-color:var(--bg)}
+body{background:
+  var(--noise),
+  radial-gradient(ellipse 90% 70% at 50% 18%,rgba(150,98,34,.30) 0%,rgba(80,50,18,.16) 40%,rgba(0,0,0,0) 72%),
+  radial-gradient(ellipse at 50% 120%,rgba(110,70,25,.18),rgba(0,0,0,0) 60%),
+  linear-gradient(180deg,#120c06 0%,#0b0805 55%,#070503 100%);
+ background-attachment:fixed}
+::selection{background:#6b4c1c;color:#fff6dd}
+h1,h2,h3,.big,.panel-h,.acth,.sec>summary{color:var(--gold)}
+.cname{color:var(--gold2);text-shadow:0 1px 0 #000,0 0 10px rgba(201,164,92,.25)}
+
+/* top bar / status bar: black lacquer with a polished silver rule */
+.topbar{background:linear-gradient(180deg,#1d150c,#0d0906);border-bottom:1px solid #000;box-shadow:0 1px 0 #8c9097,0 2px 0 #2a1f12}
+.brand{color:var(--silver2)}
+.brand img{box-shadow:0 0 0 1px #9da2a9,0 0 9px rgba(201,164,92,.5)}
+.tag{color:var(--silver)}
+.topnav a{color:var(--gold)}.topnav a:hover{color:var(--gold2)}
+.statusbar{background:linear-gradient(180deg,#110c07,#080604);border-top:1px solid #000;box-shadow:0 -1px 0 #7d8289;color:var(--silver)}
+
+/* panels / screens: dark umber with a silver bevel */
+.panel,.actionbar,.affv,.notice,.fs{background:
+  linear-gradient(180deg,rgba(255,236,200,.035),rgba(0,0,0,0) 40%),var(--panel);
+ border:1px solid #6e7279;border-color:#9a9ea5 #4e5258 #3a3d42 #70747b;
+ box-shadow:inset 0 0 0 1px #0a0704,inset 0 1px 0 rgba(255,255,255,.10),0 2px 10px rgba(0,0,0,.55)}
+.affv,.notice{background:var(--bg2)}
+.panel-h{border-bottom:1px solid var(--line2);text-shadow:0 1px 0 #000}
+.tbl th{color:var(--silver)}
+.tbl td,.tbl th{border-bottom-color:var(--line)}
+.tbl tbody tr:hover td{background:rgba(201,164,92,.06)}
+hr{border-top-color:var(--line2)}
+
+/* tabs */
+.tabs{border-bottom:1px solid #7d8289}
+.tab-btn{color:var(--silver)}
+.tab-btn:hover{color:var(--gold2)}
+.tab-btn.on{color:var(--gold2);background:linear-gradient(180deg,#2b2013,var(--panel));border-color:#a2a6ad #5c6067 transparent #868a91;box-shadow:inset 0 2px 0 var(--gold)}
+.subtabs a{color:var(--silver);border-color:var(--line2)}
+.subtabs a.on{color:var(--gold2);border-color:var(--gold);background:#2a1f10}
+
+/* buttons: polished silver bevel, gold on hover */
+.btn,button{background:linear-gradient(180deg,#3a3c40 0%,#232427 48%,#18191b 52%,#26282b 100%);color:var(--silver2);
+ border:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px #6f747b;text-shadow:0 1px 0 #000}
+.btn:hover,button:hover{color:#fff3d4;background:linear-gradient(180deg,#5a4520 0%,#3a2a12 50%,#2c200d 100%);box-shadow:inset 0 1px 0 rgba(255,235,180,.35),inset 0 0 0 1px var(--gold),0 0 6px rgba(201,164,92,.35);border-color:#000}
+.btn.primary,button.primary{background:linear-gradient(180deg,#a37a2c 0%,#7a5718 50%,#5a3f0f 100%);color:#fff6dc;box-shadow:inset 0 1px 0 rgba(255,240,200,.45),inset 0 0 0 1px #d3b06a}
+.btn.primary:hover,button.primary:hover{background:linear-gradient(180deg,#c09238,#8a6420 55%,#664812)}
+.btn.gold{color:var(--gold2);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px #a07a30}
+.btn.danger{color:#ffc0b4;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 0 1px #8b3a30}
+.ctxmenu button{background:none;box-shadow:none;text-shadow:none;border:0}
+.ctxmenu button:hover:not([disabled]),.ctxmenu button:focus{background:#3a2a12;color:#fff;box-shadow:none}
+.wst,.stab{box-shadow:none;text-shadow:none}
+
+/* inputs */
+input,select,textarea,.cb-in,kbd{background-color:#0e0a06;color:var(--text);border-color:#62666d}
+input:focus,select:focus,textarea:focus{outline:1px solid var(--gold);border-color:var(--gold)}
+input:disabled,select:disabled{color:#9a9488;background:#14100b}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--gold)}
+label.lbl{color:var(--silver)}
+
+/* flags, tags, lists that used teal */
+.flag{color:#9c9a94;border-color:var(--line2)}
+.flag.on{color:var(--gold2);border-color:#8a6a2c;background:#251a0b}
+.legal{color:#e6e9ed;border-color:#7d8289;background:rgba(200,205,212,.06)}
+.fs legend{color:var(--silver2)}
+.movebar{background:#251a0b;border-color:#8a6a2c;color:var(--gold2)}
+.cb-list,.ctxmenu{background:#120d08;border-color:var(--gold)}
+.cb-count{background:#120d08}
+.cb-list li.hi{background:#3a2a12}
+.opt:hover{background:#21180d}
+
+/* skills */
+.sk:hover,.sk.on{border-color:var(--gold);background:#22180c}
+.tree2{--tc:#b9bcc1}
+.sk-icon{border-color:#6e7279}
+.sk-name{color:var(--silver)}
+
+/* old (non-d2) inventory grid + items */
+.slot,.invgrid .cell{background:#120d08}
+.invgrid{background:#050302}
+.it{background:linear-gradient(180deg,#2a2015,#1a140c);border-color:#5a4a30}
+.it:hover{border-color:var(--silver2);box-shadow:0 0 6px rgba(220,224,230,.45)}
+.invgrid a.cell.free:hover,.slot-empty:hover{background:#2a1f10;box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold2)}
+.inv-grid.moving .invgrid a.cell.free{background:#241a0c;box-shadow:inset 0 0 0 1px #8a6a2c}
+.inv-grid.moving .invgrid a.cell.free:hover{background:#3d2c12}
+.detail .tip{background:#080604;border-color:#6e7279}
+
+/* stone inventory: keep the in-game look, tint it to the warm palette with a silver edge */
+.stone{border-color:#6d5a34;box-shadow:inset 0 0 0 1px #0b0a08,inset 0 0 0 3px #3e3220,inset 0 0 24px rgba(0,0,0,.8),0 0 0 1px #7a7f86,0 3px 12px rgba(0,0,0,.65)}
+.stone::before,.stone::after{border-color:#b9bcc1;background:#3a2c16}
+.d2tip{border-color:#6e7279;box-shadow:0 0 0 1px #000,0 4px 16px rgba(0,0,0,.75)}
+
+/* ---------------------------------------------------------------- banner + magic-writing border */
+.banner{height:clamp(156px,14.5vw,224px);background:#070503;border-bottom:1px solid #000;box-shadow:0 1px 0 #7d8289}
+.banner::after{z-index:1;height:28%;background:linear-gradient(180deg,rgba(11,8,5,0),var(--bg))}
+.banner-art{position:relative;z-index:2;height:calc(100% - 20px);margin:10px auto;aspect-ratio:398 / 221;width:auto}
+.banner-art .banner-img{width:100%;height:100%;-webkit-mask-image:none;mask-image:none;border-radius:3px;
+ box-shadow:0 0 0 1px #000,0 0 14px 2px rgba(76,201,255,.45),0 0 34px 6px rgba(76,201,255,.18),inset 0 0 0 1px #9be8ff}
+.magic-border{position:absolute;inset:-8px;width:calc(100% + 16px);height:calc(100% + 16px);overflow:visible;pointer-events:none;z-index:3}
+.mb-script path{stroke:#9be8ff;stroke-width:1.15;opacity:.95}
+.mb-runes path{stroke:#4cc9ff;stroke-width:1.3}
+.mb-glow{animation:mbflicker 4.8s infinite steps(1,end)}
+.mb-script{animation:mbpulse 3.2s ease-in-out infinite alternate}
+@keyframes mbflicker{0%{opacity:1}37%{opacity:.86}38%{opacity:1}61%{opacity:.93}62%{opacity:.78}63%{opacity:1}88%{opacity:.9}89%{opacity:1}}
+@keyframes mbpulse{from{filter:drop-shadow(0 0 1px #4cc9ff)}to{filter:drop-shadow(0 0 3px #4cc9ff)}}
+@media (prefers-reduced-motion:reduce){.mb-glow,.mb-script{animation:none}}
+
+/* ---------------------------------------------------------------- class portraits */
+.portrait{display:block}
+.cportrait{position:relative;width:100%;max-width:220px;margin:0 auto;border-radius:4px;overflow:hidden;background:#0a0704;
+ border:2px solid #000;box-shadow:0 0 0 1px #a7abb2,0 0 0 3px #3b2c19,0 0 0 4px #c9a45c,0 4px 14px rgba(0,0,0,.6)}
+.cportrait svg,.cportrait img{display:block;width:100%;height:auto;border:0;border-radius:0}
+.cportrait img{aspect-ratio:1 / 1;object-fit:cover;background:#000}
+.cportrait.small{display:inline-block;width:26px;height:26px;max-width:none;margin:0 8px 0 0;vertical-align:middle;border-width:1px;border-radius:3px;
+ box-shadow:0 0 0 1px #8c9097;margin-right:8px}
+.cportrait.small svg,.cportrait.small img{width:100%;height:100%}
+.cname-row{display:inline-flex;align-items:center}
+
+/* v0.3.5: real class art (classic character-select figure) inside the game's own HD frame */
+.cportrait.has-img{aspect-ratio:147 / 180;background:radial-gradient(ellipse at 50% 38%,#4a3418 0%,#1c130a 55%,#070503 100%)}
+.cportrait.has-img .cp-pic{position:absolute;inset:7% 8% 7% 8%;width:84%;height:86%;object-fit:contain;object-position:50% 0;aspect-ratio:auto;background:none}
+.cportrait.has-img .cp-frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:none;aspect-ratio:auto;object-fit:fill}
+.cportrait.has-img.game-frame{border:0;box-shadow:0 0 0 1px #000,0 4px 14px rgba(0,0,0,.6)}
+.cportrait .cp-name{position:absolute;left:0;right:0;bottom:9%;text-align:center;font:600 13px var(--serif);letter-spacing:2px;text-transform:uppercase;color:#e9dcb8;text-shadow:0 1px 2px #000,0 0 6px #000}
+.cportrait.small.has-img{aspect-ratio:1 / 1;width:30px;height:30px}
+.cportrait.small.has-img .cp-pic{inset:9%;width:82%;height:82%;object-position:50% 50%}

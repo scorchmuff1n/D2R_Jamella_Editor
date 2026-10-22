@@ -1,0 +1,212 @@
+{% from "_item.html" import combo with context %}
+{% from "_basefields.html" import base_fields, adv_rows, valsel with context %}
+{% macro hidr() %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="rev" value="{{ rev }}">{% endmacro %}
+{% set base_url = url_for('edit', token=token) if token else url_for('view', filename=filename) %}
+{% macro keep(skip=()) -%}
+{% for k in ('mk', 'dest', 'x', 'y', 'mkq', 'pick', 'base', 'size', 'cls', 'cm', 'prefix', 'suffix', 'ilvl') %}{% if k not in skip and mk[k] is not none and mk[k] != '' %}<input type="hidden" name="{{ k }}" value="{{ mk[k] }}">{% endif %}{% endfor %}{% if 'unr' not in skip and mk.unr %}<input type="hidden" name="unr" value="1">{% endif %}
+{%- endmacro %}
+{% macro qs(m) %}mk={{ m }}{% if mk.dest %}&dest={{ mk.dest }}{% endif %}{% if mk.x is not none %}&x={{ mk.x }}&y={{ mk.y }}{% endif %}{% endmacro %}
+{% macro dest_field() -%}
+<div class="row wrap"><label>Destination
+ <select name="dest" aria-label="Destination">{% for v, label in dests %}<option value="{{ v }}"{% if (mk.dest or 'inventory') == v %} selected{% endif %}>{{ label }}{% if mk.dest == v and mk.x is not none %} - at ({{ mk.x }},{{ mk.y }}) if it fits{% endif %}</option>{% endfor %}</select></label>
+ {% if mk.x is not none %}<input type="hidden" name="x" value="{{ mk.x }}"><input type="hidden" name="y" value="{{ mk.y }}">{% endif %}</div>
+{%- endmacro %}
+{% macro roll_field() -%}
+<label>rolls <select name="roll"><option value="max">max</option><option value="random">random</option><option value="min">min</option></select></label>
+{%- endmacro %}
+{% macro affix_values() -%}
+{% for ch in mk.chosen %}<div class="affv"><b class="q-magic">{{ ch.o.n }}</b> <small class="muted">{{ ch.kind }} · alvl {{ ch.o.lv }}{% if ch.o.rl %} · req lvl {{ ch.o.rl }}{% endif %}{% if not ch.o.legal %} · <span class="warn-tag">not drop-legal: {{ ch.o.why }}</span>{% endif %}</small>
+ <div class="muted">{{ ch.o.text }}</div>
+ {% for m in ch.o.mods %}{% if m.var %}<label class="affmod">{{ m.code }}{% if m.par %} <small>{{ m.par }}</small>{% endif %}
+  <select name="v_{{ ch.off + m.j }}" aria-label="{{ ch.o.n }} {{ m.code }} value">{% for v in range(m.hi, m.lo - 1, -1) %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select>
+  <input type="range" min="{{ m.lo }}" max="{{ m.hi }}" value="{{ m.hi }}" class="affslider" data-for="v_{{ ch.off + m.j }}" aria-label="{{ m.code }} slider"> <small>{{ m.lo }}-{{ m.hi }}</small></label>{% endif %}{% endfor %}
+</div>{% endfor %}
+{%- endmacro %}
+{% macro legal_toggle() -%}
+<label class="chk"><input type="checkbox" name="unr" value="1"{% if mk.unr %} checked{% endif %} onchange="this.form.submit()"> Advanced/unrestricted <small class="muted">(off = only what can drop on this base at this item level)</small></label>
+{%- endmacro %}
+{% macro preview() -%}
+<div class="preview tip" data-preview-box><div class="muted">Preview appears here.</div></div>
+{%- endmacro %}
+
+<div class="panel" id="create">
+ <div class="panel-h">Create item{% if mk.dest %} <small>→ {{ mk.dest }}{% if mk.x is not none %} ({{ mk.x }},{{ mk.y }}){% endif %}</small>{% endif %}</div>
+ {% if not token %}<p class="hint">Open the character for editing to create items.</p>
+ {% else %}
+ <div class="subtabs modes">{% for k, label in (('runeword','Runeword'),('unique','Unique'),('set','Set'),('magic','Magic / Rare / Crafted'),('charm','Charm'),('base','Normal base'),('misc','Misc')) %}
+  <a class="{{ 'on' if mk.mk == k }}" href="{{ base_url }}?{{ qs(k) }}#items">{{ label }}</a>{% endfor %}</div>
+ {% if mk.err %}<div class="flash error">{{ mk.err }}</div>{% endif %}
+ {% if not ext_ok and mk.mk in ('runeword', 'unique', 'set', 'magic', 'charm') %}
+ <p class="hint">The affix / unique / set / runeword tables are not loaded. Re-read the game data on the Setup page.{% if ext_problems %} ({{ ext_problems|join('; ') }}){% endif %}</p>
+ {% elif not mk.mk %}
+ <p class="hint">Choose a mode. Every picker is searchable: type part of a name, a code (e.g. <code>r33</code>, <code>7lw</code>) or a type. Click an empty inventory/stash/cube cell or an empty equipment slot to create straight into it.</p>
+
+ {% elif mk.mk == 'runeword' %}
+ <form method="get" action="{{ base_url }}#items" class="pick">{{ keep(('pick', 'base')) }}
+  <label class="lbl">1. Runeword {{ combo('pick', o_runewords(mk.options), mk.pick, 'Search runeword (e.g. malice)', true, '(choose)', 'Runeword') }}</label>
+ </form>
+ {% if mk.rw %}
+ <p class="hint"><b class="q-unique">{{ mk.rw.n }}</b>: {{ mk.rw.rune_names|join(' + ') }} · {{ mk.rw.runes|length }} sockets · item types {{ mk.rw.it|join(', ') }}{% if mk.rw.et %} (not {{ mk.rw.et|join(', ') }}){% endif %} · {{ mk.bases|length }} valid bases</p>
+ <form method="get" action="{{ base_url }}#items" class="pick">{{ keep(('base',)) }}
+  <label class="lbl">2. Base (only bases that can hold it) {{ combo('base', o_bases(mk.bases), mk.base, 'Search base (e.g. claw, 7lw)', true, '(choose)', 'Base') }}</label>
+ </form>
+ {% endif %}
+ {% if mk.rw and mk.base and mk.bo %}
+ <form method="post" action="{{ url_for('items_create', token=token) }}" data-preview="{{ url_for('items_preview', token=token) }}">{{ hidr() }}
+  <input type="hidden" name="kind" value="runeword"><input type="hidden" name="pick" value="{{ mk.pick }}"><input type="hidden" name="base" value="{{ mk.base }}">
+  {{ keep(('dest', 'x', 'y', 'pick', 'base')) }}
+  <p class="hint">3. {{ T.name(mk.base) }}: sockets are set to {{ mk.rw.runes|length }} and {{ mk.rw.rune_names|join(', ') }} are inserted automatically.</p>
+  {{ base_fields(mk.bo, none, false) }}
+  {{ adv_rows(stats_all) }}
+  <div class="row wrap"><label>ilvl <input name="ilvl" type="number" min="1" max="99" value="85" class="n2"></label> {{ roll_field() }}</div>
+  {{ dest_field() }}
+  {{ preview() }}
+  <div class="row"><button class="btn primary">Create runeword</button></div>
+ </form>
+ {% endif %}
+
+ {% elif mk.mk in ('unique', 'set') %}
+ <form method="get" action="{{ base_url }}#items" class="pick">{{ keep(('pick',)) }}
+  <label class="lbl">{{ 'Unique item' if mk.mk == 'unique' else 'Set item' }} {{ combo('pick', o_uniques(mk.options), mk.pick, 'Search by name, base or code (e.g. shako, uap)', true, '(choose)', 'Pick') }}</label>
+ </form>
+ {% if mk.pick is not none and mk.rows %}
+ <form method="post" action="{{ url_for('items_create', token=token) }}" data-preview="{{ url_for('items_preview', token=token) }}">{{ hidr() }}
+  <input type="hidden" name="kind" value="{{ mk.mk }}"><input type="hidden" name="pick" value="{{ mk.pick }}">{{ keep(('dest', 'x', 'y', 'pick')) }}
+  <table class="tbl compact"><tr><th>Property</th><th>Range</th><th>Value</th></tr>
+  {% for r in mk.rows %}<tr><td>{{ r.code }}{% if r.par %} <small>{{ r.par }}</small>{% endif %}</td><td>{{ r.lo }}{% if r.var %}..{{ r.hi }}{% endif %}</td>
+   <td>{{ rowinput(r, 'number') }}</td></tr>{% endfor %}</table>
+  <div class="row wrap">{{ roll_field() }}</div>
+  {{ dest_field() }}
+  {{ preview() }}
+  <div class="row"><button class="btn primary">Create</button></div>
+  <p class="hint">Empty value boxes use the roll mode; typed values must stay inside the range.{% if mk.mk == 'set' %} Set bonuses are applied by the game from its set tables (game-written set items store none).{% endif %}</p>
+ </form>
+ {% endif %}
+
+ {% elif mk.mk == 'magic' %}
+ <form method="get" action="{{ base_url }}#items" class="pick">{{ keep(('mkq', 'base', 'prefix', 'suffix', 'unr')) }}
+  <div class="row">{% for k, label in (('magic','Magic'),('rare','Rare'),('crafted','Crafted')) %}<label class="chk"><input type="radio" name="mkq" value="{{ k }}"{% if mk.mkq == k %} checked{% endif %} onchange="this.form.submit()"> {{ label }}</label>{% endfor %}</div>
+  <label class="lbl">Base (weapons, armor, rings, amulets, charms, jewels) {{ combo('base', o_bases(magic_bases), mk.base, 'Search base (e.g. ring, grand charm, cm3)', true, '(choose)', 'Base') }}</label>
+  {{ legal_toggle() }}
+ </form>
+ {% if mk.base and mk.affixes %}
+ {% if mk.mkq == 'magic' %}
+ <form method="get" action="{{ base_url }}#items" class="pick">{{ keep(('prefix', 'ilvl')) }}
+  <label class="lbl">Prefix <small class="muted">{{ mk.affixes.prefix|length }} {{ 'rows' if mk.unr else 'drop-legal' }}</small> {{ combo('prefix', o_affixes(mk.affixes.prefix), mk.prefix, 'Search prefix (e.g. +skills, fire, life)', true, '(none)') }}</label>
+  <label class="lbl">item level for the drop rules <input name="ilvl" type="number" min="1" max="99" value="{{ mk.ilvl }}" class="n2" onchange="this.form.submit()"></label>
+ </form>
+ <form method="get" action="{{ base_url }}#items" class="pick">{{ keep(('suffix',)) }}
+  <label class="lbl">Suffix <small class="muted">{{ mk.affixes.suffix|length }} {{ 'rows' if mk.unr else 'drop-legal' }}</small> {{ combo('suffix', o_affixes(mk.affixes.suffix), mk.suffix, 'Search suffix (e.g. of vita, mf, fhr)', true, '(none)') }}</label>
+ </form>
+ {% endif %}
+ <form method="post" action="{{ url_for('items_create', token=token) }}" data-preview="{{ url_for('items_preview', token=token) }}">{{ hidr() }}
+  <input type="hidden" name="kind" value="{{ mk.mkq }}"><input type="hidden" name="base" value="{{ mk.base }}">{{ keep(('dest', 'x', 'y', 'base', 'ilvl')) }}
+  {% if mk.unr %}<input type="hidden" name="unrestricted" value="1">{% endif %}
+  {% if mk.mkq == 'magic' %}
+  <input type="hidden" name="prefix" value="{{ mk.prefix or 0 }}"><input type="hidden" name="suffix" value="{{ mk.suffix or 0 }}">
+  {{ affix_values() }}
+  {% else %}
+  <div class="row">name {{ combo('name1', o_names(mk.names.p), none, 'First name') }} {{ combo('name2', o_names(mk.names.s), none, 'Second name') }}</div>
+  {% for i in range(6) %}{% set kind = 'prefix' if i % 2 == 0 else 'suffix' %}
+  <div class="row"><small class="n6">{{ kind }} {{ i // 2 + 1 }}</small>{{ combo('a' ~ i, o_affixes(mk.affixes[kind]), none, 'Search ' ~ kind, false, '(none)') }}</div>{% endfor %}
+  <p class="hint">Rare: up to 3 prefixes + 3 suffixes{% if T.is_a(mk.base, 'jewl') %}, at most 4 in total on jewels{% endif %}, one per affix group.</p>
+  {% endif %}
+  {{ adv_rows(stats_all) }}
+  <div class="row wrap"><label>ilvl <input name="ilvl" type="number" min="1" max="99" value="{{ mk.ilvl }}" class="n2"></label> {{ roll_field() }}</div>
+  {{ dest_field() }}
+  {{ preview() }}
+  <div class="row"><button class="btn primary">Create {{ mk.mkq }}</button></div>
+  <p class="hint">{% if mk.unr %}Unrestricted: every affix row of this item type is listed, including ones that cannot drop - non-standard.{% else %}Drop-legal: only affixes that can spawn on {{ T.name(mk.base) }} at item level {{ mk.ilvl }} (item types, spawnable, rare flag, affix level, one per group). Values are limited to each affix's range.{% endif %} Advanced properties are non-standard.</p>
+ </form>
+ {% endif %}
+
+ {% elif mk.mk == 'charm' %}
+ <div class="subtabs small">{% for k, label in (('magic', 'Magic charm'), ('unique', 'Unique charm')) %}<a class="{{ 'on' if (mk.cm or 'magic') == k }}" href="{{ base_url }}?{{ qs('charm') }}&cm={{ k }}#items">{{ label }}</a>{% endfor %}</div>
+ {% macro upresets() %}{% for label, uid in mk.unique_presets %}<a class="btn xs gold" href="{{ base_url }}?{{ qs('charm') }}&cm=unique&pick={{ uid }}#items">{{ label }}</a>{% endfor %}{% endmacro %}
+ {% if mk.cm == 'unique' %}
+ {% if mk.unique_presets %}<div class="presets"><span class="muted">Quick:</span>{{ upresets() }}</div>{% endif %}
+ <form method="get" action="{{ base_url }}#items" class="pick">{{ keep(('pick',)) }}
+  <label class="lbl">Unique charm {{ combo('pick', o_uniques(mk.uniques), mk.pick, 'Search (e.g. annihilus, torch, gheed)', true, '(choose)', 'Unique charm') }}</label>
+ </form>
+ {% if mk.pick is not none and mk.rows %}
+ <form method="post" action="{{ url_for('items_create', token=token) }}" data-preview="{{ url_for('items_preview', token=token) }}">{{ hidr() }}
+  <input type="hidden" name="kind" value="unique"><input type="hidden" name="pick" value="{{ mk.pick }}">{{ keep(('dest', 'x', 'y', 'pick')) }}
+  <table class="tbl compact"><tr><th>Property</th><th>Range</th><th>Value</th></tr>
+  {% for r in mk.rows %}<tr><td>{{ r.code }}{% if r.par %} <small>{{ r.par }}</small>{% endif %}</td><td>{{ r.lo }}{% if r.var %}..{{ r.hi }}{% endif %}</td>
+   <td>{{ rowinput(r, 'select') }}</td></tr>{% endfor %}</table>
+  {{ dest_field() }}
+  {{ preview() }}
+  <div class="row"><button class="btn primary">Create</button></div>
+  <p class="hint">Values are limited to the unique's roll ranges (UniqueItems.txt), default max. Hellfire Torch: pick the class for its +3 class skills (or leave Random class, like a drop).</p>
+ </form>
+ {% endif %}
+ {% else %}
+ <div class="presets"><span class="muted">Presets:</span>{% for p in mk.presets %}<a class="btn xs" href="{{ base_url }}?{{ qs('charm') }}&cm=magic&preset={{ p|urlencode }}{% if 'Skiller' in p %}&tab={{ mk.skiller_tab or 0 }}{% endif %}&ilvl={{ mk.ilvl }}{% if mk.cls %}&cls={{ mk.cls }}{% endif %}#items">{{ p }}</a>{% endfor %}{{ upresets() }}</div>
+ <form method="get" action="{{ base_url }}#items" class="pick">{{ keep(('size', 'cls', 'prefix', 'suffix', 'unr', 'ilvl')) }}
+  <div class="row wrap"><span>Size</span>{% for b in mk.charm_bases %}<label class="chk"><input type="radio" name="size" value="{{ b.code }}"{% if mk.size == b.code %} checked{% endif %} onchange="this.form.submit()"> {{ b.size }} <small class="muted">{{ b.n }} · {{ b.code }}</small></label>{% endfor %}</div>
+  <div class="row wrap"><label>Class filter (skill-tab charms) <select name="cls" onchange="this.form.submit()"><option value="">all classes</option>{% for k, n in (('ama','Amazon'),('sor','Sorceress'),('nec','Necromancer'),('pal','Paladin'),('bar','Barbarian'),('dru','Druid'),('ass','Assassin'),('war','Warlock')) %}<option value="{{ k }}"{% if mk.cls == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+   <label>item level <input name="ilvl" type="number" min="1" max="99" value="{{ mk.ilvl }}" class="n2" onchange="this.form.submit()"></label></div>
+  {{ legal_toggle() }}
+ </form>
+ {% if mk.skilltabs %}
+ <form method="get" action="{{ base_url }}#items" class="pick">{{ keep(('prefix',)) }}
+  <label class="lbl">Skiller (skill-tab prefix) <small class="muted">{{ mk.skilltabs|length }} found{% if mk.cls %} · filtered by class below{% endif %}</small>
+  <select name="prefix" onchange="this.form.submit()" class="combo" data-placeholder="Search class or tree (e.g. eldritch, warlock)"><option value="">(choose)</option>{% for o in mk.skilltabs if not mk.cls or o.cls == mk.cls %}<option value="{{ o.id }}"{% if mk.prefix == o.id %} selected{% endif %} data-k="{{ o.text }} {{ o.cls }}" data-meta="{{ o.n }} · tab id {{ o.tab_id }} · alvl {{ o.lv }} · req lvl {{ o.rl }}">{{ o.text }}</option>{% endfor %}</select></label>
+ </form>
+ {% endif %}
+ {% if mk.affixes %}
+ <form method="get" action="{{ base_url }}#items" class="pick">{{ keep(('prefix',)) }}
+  <label class="lbl">Prefix <small class="muted">{{ mk.affixes.prefix|length }} {{ 'rows' if mk.unr else 'drop-legal' }} for {{ T.name(mk.size) }}</small> {{ combo('prefix', o_affixes(mk.affixes.prefix), mk.prefix, 'Search prefix (e.g. eldritch, res, life, ar)', true, '(none)') }}</label>
+ </form>
+ <form method="get" action="{{ base_url }}#items" class="pick">{{ keep(('suffix',)) }}
+  <label class="lbl">Suffix <small class="muted">{{ mk.affixes.suffix|length }} {{ 'rows' if mk.unr else 'drop-legal' }}</small> {{ combo('suffix', o_affixes(mk.affixes.suffix), mk.suffix, 'Search suffix (e.g. of vita, of good luck, fhr)', true, '(none)') }}</label>
+ </form>
+ {% endif %}
+ {% if mk.chosen %}
+ <form method="post" action="{{ url_for('items_create', token=token) }}" data-preview="{{ url_for('items_preview', token=token) }}">{{ hidr() }}
+  <input type="hidden" name="kind" value="magic"><input type="hidden" name="base" value="{{ mk.size }}">{{ keep(('dest', 'x', 'y', 'base', 'ilvl')) }}
+  <input type="hidden" name="prefix" value="{{ mk.prefix or 0 }}"><input type="hidden" name="suffix" value="{{ mk.suffix or 0 }}">
+  {% if mk.unr %}<input type="hidden" name="unrestricted" value="1">{% endif %}
+  {{ affix_values() }}
+  <div class="row wrap"><label>ilvl <input name="ilvl" type="number" min="1" max="99" value="{{ mk.ilvl }}" class="n2"></label></div>
+  {{ dest_field() }}
+  {{ preview() }}
+  <div class="row"><button class="btn primary">Create charm</button></div>
+  <p class="hint">Charms are magic only: one prefix and one suffix that can drop on this size ({{ mk.size }}) at item level {{ mk.ilvl }}; values default to the maximum of each affix's range.</p>
+ </form>
+ {% else %}<p class="hint">Pick a prefix and/or a suffix (or a preset). Each list shows only affixes that can drop on this charm size at this item level.</p>{% endif %}
+ {% endif %}
+
+ {% elif mk.mk == 'base' %}
+ <form method="get" action="{{ base_url }}#items" class="pick">{{ keep(('base',)) }}
+  <label class="lbl">Base item (weapons and armor) {{ combo('base', o_bases(mk.bases), mk.base, 'Search base (e.g. feral claws, 7lw, monarch)', true, '(choose)', 'Base') }}</label>
+ </form>
+ {% if mk.base and mk.bo %}
+ <form method="post" action="{{ url_for('items_create', token=token) }}" data-preview="{{ url_for('items_preview', token=token) }}">{{ hidr() }}
+  <input type="hidden" name="kind" value="base"><input type="hidden" name="base" value="{{ mk.base }}">{{ keep(('dest', 'x', 'y', 'base')) }}
+  {{ base_fields(mk.bo, none, false) }}
+  <div class="row wrap"><label>sockets <select name="sockets">{% for n in range(0, mk.bo.max_sockets + 1) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select></label>
+   <label>ilvl <input name="ilvl" type="number" min="1" max="99" value="85" class="n2"></label> {{ roll_field() }}</div>
+  {{ adv_rows(stats_all) }}
+  {{ dest_field() }}
+  {{ preview() }}
+  <div class="row"><button class="btn primary">Create base</button></div>
+  <p class="hint">Max sockets depend on item level (ItemTypes MaxSockets thresholds); {{ mk.bo.max_sockets }} at item level 99.</p>
+ </form>
+ {% endif %}
+
+ {% elif mk.mk == 'misc' %}
+ <form method="post" action="{{ url_for('items_create', token=token) }}" data-preview="{{ url_for('items_preview', token=token) }}">{{ hidr() }}
+  <input type="hidden" name="kind" value="misc">{{ keep(('dest', 'x', 'y')) }}
+  <label class="lbl">Item (potions, gems, runes, scrolls, keys, quest items…) {{ combo('code', o_misc(mk.bases), none, 'Search (e.g. potion of life, xyz, r33, perfect amethyst)', false, '(choose)', 'Item') }}</label>
+  <div class="row wrap"><label>qty <input name="quantity" type="number" min="1" class="n3" placeholder="max"></label>
+   <label>quest difficulty <select name="qdiff">{% for dd in range(3) %}<option value="{{ dd }}">{{ D.DIFFICULTIES[dd] }}</option>{% endfor %}</select></label>
+   <label>× <input name="count" type="number" min="1" max="40" value="1" class="n2"></label></div>
+  {{ dest_field() }}
+  {{ preview() }}
+  <div class="row"><button class="btn primary">Add</button></div>
+  <p class="hint">Quest difficulty is used only by quest items that store it. The Potion of Life (<code>xyz</code>) is The Golden Bird's reward.</p>
+ </form>
+ {% endif %}
+ {% endif %}
+</div>

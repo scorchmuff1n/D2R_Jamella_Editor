@@ -1,0 +1,13 @@
+D2R Jamela Editor
+Copyright (c) 2026 D2R Jamela Editor contributors. MIT License (see LICENSE).
+
+This product includes:
+- code and a template save from d2r-horadric-tools (MIT, (c) 2026 d2r-tools contributors),
+  hero_editor/vendor/horadric/
+- test saves from halbu (MIT, (c) 2023 feor), tests/fixtures/*_v105.d2s
+- test saves from d2s-rs (MIT, (c) 2026 ResurrectedTrader), tests/fixtures/d2s-rs/
+See THIRD_PARTY_LICENSES.md for details and full license texts.
+
+Unofficial fan tool, not affiliated with or endorsed by Blizzard Entertainment. Diablo and
+Diablo II: Resurrected are trademarks of Blizzard Entertainment, Inc. No Blizzard game files
+or art are included. For offline / single-player saves only.

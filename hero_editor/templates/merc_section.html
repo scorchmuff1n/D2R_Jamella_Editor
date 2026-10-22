@@ -1,0 +1,24 @@
+{% from "_item.html" import tile %}
+<div class="panel">
+ <div class="panel-h">Mercenary</div>
+ {% if not c.merc_id %}
+ <p class="hint">No mercenary is hired on this character. Hire one in game; the editor does not create mercenaries.</p>
+ {% else %}
+ <dl class="kv">
+  <dt>Type</dt><dd>{{ merc_label or ('type ' ~ c.merc_type) }} <small>(hireling id {{ c.merc_type }})</small></dd>
+  <dt>Experience</dt><dd>{{ c.merc_xp }}</dd>
+  <dt>Name index</dt><dd>{{ c.merc_name_id }}</dd>
+  <dt>Dead flag</dt><dd>{{ 'set' if c.merc_dead else 'no' }}</dd>
+ </dl>
+ {% if items_error %}<div class="flash error">{{ items_error }}</div>
+ {% elif merc_slots is none %}<div class="flash error">The mercenary item list could not be decoded for editing; it is kept unchanged.</div>
+ {% else %}
+ <div class="doll merc">
+ {% for slot, area in ((1,'head'),(3,'tors'),(4,'rarm'),(5,'larm')) %}
+  <div class="slot" style="grid-area:{{ area }}"><small>{{ I.BODY_LOCS[slot] }}</small>{% if slot in merc_slots %}{{ tile(merc_slots[slot], token) }}{% endif %}</div>
+ {% endfor %}
+ </div>
+ <p class="hint">To equip: open the Inventory tab, click an item, choose "Mercenary" and a slot. To take an item off, click it and choose Unequip (it goes to the character's inventory). Weapon rules: Act 1 bows, Act 2 polearms/spears, Act 3 one-handed swords + shields, Act 5 swords; class-specific items are refused.</p>
+ {% endif %}
+ {% endif %}
+</div>

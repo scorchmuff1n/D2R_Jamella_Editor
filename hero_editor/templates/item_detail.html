@@ -1,0 +1,146 @@
+{% from "_item.html" import combo with context %}
+{% from "_basefields.html" import base_fields, adv_rows, valsel with context %}
+{% macro hidr() %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="rev" value="{{ rev }}">{% endmacro %}
+{% set base_url = url_for('edit', token=token) if token else url_for('view', filename=filename) %}
+{% set d = sel %}
+<div class="panel detail" id="itemedit">
+ <div class="panel-h">Edit item #{{ d.uid }} <small>{{ d.code }}{% if d.guid %} · guid {{ d.guid }}{% endif %} · ilvl {{ d.ilvl or '-' }}</small>
+  <a class="close" href="{{ base_url }}#items" title="Deselect (Esc)">×</a></div>
+ <div class="tip">
+  <div class="tip-title {{ d.qcls }}">{{ d.title }}</div>
+  {% if d.sub %}<div class="tip-sub {{ d.qcls }}">{{ d.sub }}</div>{% endif %}
+  <div class="tip-meta">{{ d.qname }}{% if d.extra %} · {{ d.extra }}{% endif %}</div>
+  <div class="tip-where">{{ d.where }}{% if d.owner == 'merc' %} (mercenary){% endif %}</div>
+  {% for l in d.lines %}<div class="tip-line">{{ l }}</div>{% endfor %}
+  {% for ch in d.children_cards %}<div class="tip-child"><span class="{{ ch.qcls }}">{{ ch.title }}</span>{% for l in ch.lines %}<div class="tip-line sm">{{ l }}</div>{% endfor %}</div>{% endfor %}
+  {% if not d.exact %}<div class="flash error">This item uses fields the editor cannot re-encode; it is kept byte-for-byte and only moves are allowed.</div>{% endif %}
+ </div>
+ {% if token %}
+ <div class="quick">
+  {% if d.mode == I.MODE_STORED and d.owner == 'player' %}<button type="button" class="btn sm" data-move="{{ d.uid }}" data-name="{{ d.title }}">Move…</button>{% endif %}
+  {% if d.exact %}<form method="post" action="{{ url_for('items_duplicate', token=token, uid=d.uid) }}" class="inline">{{ hidr() }}<button class="btn sm">Duplicate</button></form>{% endif %}
+  {% if d.rw_fit %}<a class="btn sm" href="#rwsec">Make runeword</a>{% endif %}
+  <form method="post" action="{{ url_for('items_delete', token=token, uid=d.uid) }}" class="inline" onsubmit="return confirm('Delete this item from the staging copy?')">{{ hidr() }}<button class="btn sm danger">Delete</button></form>
+ </div>
+
+ <details class="sec" open><summary>Place</summary>
+ <div class="acts-list">
+  {% if d.mode == I.MODE_STORED and d.owner == 'player' %}
+  <form method="post" action="{{ url_for('items_move', token=token, uid=d.uid) }}" class="row wrap">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}">
+   <select name="page" aria-label="Move to"><option value="inventory">Inventory</option><option value="stash">Stash</option>{% if blk.has_cube() and d.code != 'box' %}<option value="cube">Cube</option>{% endif %}</select>
+   x <input name="x" type="number" min="0" max="9" class="n2" placeholder="auto"> y <input name="y" type="number" min="0" max="9" class="n2" placeholder="auto"> <button class="btn sm">Move</button></form>
+  {% endif %}
+  {% if d.equip_slots and d.mode in (I.MODE_STORED, I.MODE_EQUIPPED) %}
+  <form method="post" action="{{ url_for('items_equip', token=token, uid=d.uid) }}" class="row wrap">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}">
+   <select name="slot" aria-label="Slot">{% for s in d.equip_slots %}<option value="{{ s }}">{{ I.BODY_LOCS[s] }}</option>{% endfor %}</select>
+   <select name="who" aria-label="Who">{% if d.owner == 'player' or d.mode == I.MODE_STORED %}<option value="player">Character</option>{% endif %}{% if merc_slots is not none %}<option value="merc">Mercenary</option>{% endif %}</select>
+   <button class="btn sm">Equip</button></form>
+  {% endif %}
+  {% if d.mode in (I.MODE_EQUIPPED, I.MODE_BELT) %}
+  <form method="post" action="{{ url_for('items_unequip', token=token, uid=d.uid) }}" class="row wrap">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}">
+   <select name="page" aria-label="Unequip to"><option value="inventory">Inventory</option><option value="stash">Stash</option>{% if blk.has_cube() %}<option value="cube">Cube</option>{% endif %}</select>
+   <button class="btn sm">Unequip</button></form>
+  {% endif %}
+  {% if d.beltable and d.mode == I.MODE_STORED and d.owner == 'player' %}
+  <form method="post" action="{{ url_for('items_belt', token=token, uid=d.uid) }}" class="row wrap">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}">
+   belt slot <input name="slot" type="number" min="1" max="{{ belt_cap }}" class="n2" placeholder="auto"> <button class="btn sm">Put in belt</button></form>
+  {% endif %}
+  {% if 'qty' in d.extra %}
+  <form method="post" action="{{ url_for('items_quantity', token=token, uid=d.uid) }}" class="row">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}">qty <input name="quantity" type="number" min="1" class="n3"> <button class="btn sm">Set qty</button></form>
+  {% endif %}
+ </div>
+ </details>
+
+ {% if d.bo %}
+ <details class="sec" open><summary>Quality &amp; base bonuses</summary>
+ <form method="post" action="{{ url_for('items_base', token=token, uid=d.uid) }}">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}">
+  {{ base_fields(d.bo, d.cur, d.ethereal) }}
+  <div class="row"><button class="btn primary sm">Apply quality &amp; bonuses</button></div>
+  <p class="hint">Re-applies quality, ethereal and the base bonuses. Other properties (e.g. advanced ones) are kept; sockets and socketed items are kept.</p>
+ </form>
+ </details>
+ {% elif d.armor_weapon and d.exact and not d.compact %}
+ <details class="sec"><summary>Ethereal</summary>
+ <form method="post" action="{{ url_for('items_ethereal', token=token, uid=d.uid) }}" class="row">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}">
+  <label class="chk"><input type="checkbox" name="ethereal" value="1"{% if d.ethereal %} checked{% endif %}> Ethereal</label><button class="btn sm">Apply</button></form>
+ </details>
+ {% endif %}
+
+ {% if d.can_set_sockets or d.children_cards %}
+ <details class="sec" open><summary>Sockets <small>{{ d.sockets_n }}{% if d.max_sockets_now %} of max {{ d.max_sockets_now }} at ilvl {{ d.ilvl }}{% endif %}</small></summary>
+  {% if d.can_set_sockets %}
+  <form method="post" action="{{ url_for('items_sockets', token=token, uid=d.uid) }}" class="row">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}">
+   sockets <select name="sockets" aria-label="Socket count">{% for n in range(0, d.max_sockets_now + 1) %}<option value="{{ n }}"{% if n == d.sockets_n %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+   <button class="btn sm">Set</button></form>
+  {% endif %}
+  <ol class="sockets">
+  {% for ch in d.children_cards %}<li><span class="{{ ch.qcls }}">{{ ch.title }}</span>{% if ch.lines %} <small>{{ ch.lines|join(', ') }}</small>{% endif %}
+   {% if not d.runeword %}<form method="post" action="{{ url_for('items_unsocket', token=token, uid=d.uid) }}" class="inline">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}"><input type="hidden" name="index" value="{{ loop.index0 }}"><button class="btn sm danger" title="Remove to the inventory">×</button></form>{% endif %}</li>{% endfor %}
+  {% for k in range(d.empty_sockets) %}<li class="empty">
+   <form method="post" action="{{ url_for('items_socket', token=token, uid=d.uid) }}" class="row wrap">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}">
+    {{ combo('code', o_sock(socket_codes), none, 'Search rune / gem (e.g. ist, r24, perfect)', false, '(choose)', 'Rune or gem') }}
+    {% if socketables %}<select name="child" aria-label="or from storage"><option value="">or from storage…</option>{% for s in socketables %}<option value="{{ s.uid }}">{{ s.title }} ({{ s.where }})</option>{% endfor %}</select>{% endif %}
+    <button class="btn sm">Socket</button></form></li>{% endfor %}
+  </ol>
+ </details>
+ {% endif %}
+
+ {% if d.rw_fit %}
+ <details class="sec" id="rwsec" open><summary>Make runeword <small>{{ d.rw_fit|length }} fit this base</small></summary>
+ <form method="post" action="{{ url_for('items_runeword', token=token, uid=d.uid) }}">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}">
+  {{ combo('rw', o_runewords(d.rw_fit), none, 'Search runeword (e.g. malice, spirit)', false, '(choose)', 'Runeword') }}
+  <div class="row">rolls <select name="roll"><option value="max">max</option><option value="random">random</option><option value="min">min</option></select>
+   <button class="btn primary sm">Make runeword</button></div>
+  <p class="hint">Only runewords whose item types fit this base and whose rune count fits its sockets ({{ d.sockets_n or ('up to ' ~ d.max_sockets_now) }}) are listed. Sockets are set to the rune count and the runes are inserted; base bonuses are kept.</p>
+ </form>
+ </details>
+ {% endif %}
+
+ {% if d.affixes %}
+ <details class="sec"><summary>Affixes</summary>
+ <form method="post" action="{{ url_for('items_affixes', token=token, uid=d.uid) }}">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}">
+  {% if d.quality == 4 %}
+   <div class="row">prefix {{ combo('prefix', o_affixes(d.affixes.prefix), d.qd.get('prefix'), 'Search prefix', false, '(none)') }}</div>
+   <div class="row">suffix {{ combo('suffix', o_affixes(d.affixes.suffix), d.qd.get('suffix'), 'Search suffix', false, '(none)') }}</div>
+  {% else %}
+   <div class="row">name {{ combo('name1', o_names(d.names.p), d.qd.get('name1'), 'First name') }} {{ combo('name2', o_names(d.names.s), d.qd.get('name2'), 'Second name') }}</div>
+   {% set aff = d.qd.get('affixes') or [] %}
+   {% for i in range(6) %}{% set kind = 'prefix' if i % 2 == 0 else 'suffix' %}
+   <div class="row">{{ kind }} {{ i // 2 + 1 }} {{ combo('a' ~ i, o_affixes(d.affixes[kind]), aff[i] if aff|length > i else 0, 'Search ' ~ kind, false, '(none)') }}</div>{% endfor %}
+  {% endif %}
+  <div class="row">rolls <select name="roll"><option value="max">max</option><option value="random">random</option><option value="min">min</option></select><button class="btn sm primary">Apply affixes</button></div>
+  <label class="chk"><input type="checkbox" name="unrestricted" value="1"> Advanced/unrestricted (skip the drop rules - item level, spawnable, groups)</label>
+  <p class="hint">Only affixes that can drop on this base at its item level ({{ d.ilvl }}) are listed, with their property text. Item identity and sockets are kept.</p>
+ </form>
+ </details>
+ {% endif %}
+
+ {% if d.rows %}
+ <details class="sec"><summary>{{ 'Unique' if d.quality == 7 else 'Set item' }} rolls</summary>
+ <form method="post" action="{{ url_for('items_reroll', token=token, uid=d.uid) }}">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}">
+  <table class="tbl compact"><tr><th>Property</th><th>Range</th><th>Value</th></tr>
+  {% for r in d.rows %}<tr><td>{{ r.code }}{% if r.par %} <small>{{ r.par }}</small>{% endif %}</td><td>{{ r.lo }}{% if r.var %}..{{ r.hi }}{% endif %}</td>
+   <td>{{ rowinput(r, 'reroll') }}</td></tr>{% endfor %}</table>
+  <div class="row">empty boxes: <select name="roll"><option value="max">max</option><option value="random">random</option><option value="min">min</option></select><button class="btn sm primary">Re-roll</button></div>
+ </form>
+ </details>
+ {% endif %}
+
+ {% if d.editable %}
+ <details class="sec" open><summary>Properties {% if not d.standard_props %}<span class="warn-tag">advanced: non-standard, may not survive in game</span>{% endif %}</summary>
+ <table class="tbl compact props">
+ {% for p in d.props %}<tr><td class="pl">{{ p.line }}<br><small>{{ p.s }}{% if p.param %} [{{ p.param }}]{% endif %}</small></td><td>
+  <form method="post" action="{{ url_for('items_props', token=token, uid=d.uid) }}" class="row">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}"><input type="hidden" name="index" value="{{ p.i }}">
+   {% for v in p.vals %}<input name="v{{ loop.index0 }}" type="number" value="{{ v }}" class="n3" aria-label="value {{ loop.index }}">{% endfor %}
+   <button class="btn sm" name="action" value="set">Set</button><button class="btn sm danger" name="action" value="remove" title="Remove property">×</button></form></td></tr>
+ {% else %}<tr><td class="muted">no properties</td></tr>{% endfor %}</table>
+ <form method="post" action="{{ url_for('items_props', token=token, uid=d.uid) }}" class="addprop">{{ hidr() }}<input type="hidden" name="sel" value="{{ d.uid }}"><input type="hidden" name="action" value="add">
+  {{ combo('stat', o_stats(stats_all), none, 'Add property: search (e.g. ias, attack speed, life)', false, none, 'Property', none, 'grow') }}
+  <div class="row wrap">param <input name="param" type="number" min="0" value="0" class="n3">
+  value <input name="v0" type="number" value="0" class="n3"><input name="v1" type="number" placeholder="2nd" class="n3"><input name="v2" type="number" placeholder="3rd" class="n3">
+  <button class="btn sm">Add property</button></div></form>
+ <p class="hint">Values are checked against the save bit widths (ItemStatCost Save Bits / Save Add). Skills use param = skill id; chance-to-cast and charges use param = skill × 64 + level.{% if not d.standard_props %} On {{ d.qname|lower }} items the game never adds free properties; anything added here is non-standard and unverified in game.{% endif %}</p>
+ </details>
+ {% endif %}
+ {% endif %}
+</div>

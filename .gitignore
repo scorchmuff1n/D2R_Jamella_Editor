@@ -1,0 +1,43 @@
+# Python environment and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Logs, backups, local data
+*.log
+*.bak
+*.tmp
+backups/
+staging/
+cache/
+secret.key
+settings.json
+
+# Never commit real characters or game data (test fixtures are the exception)
+*.d2s
+*.d2i
+*.ma[0-9]
+*.map
+*.key
+*.ctl
+!tests/fixtures/**/*.d2s
+!hero_editor/vendor/horadric/data/template.d2s
+*.dc6
+*.dcc
+*.sprite
+*.dat
+*.casc
+
+# OS / editor files
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

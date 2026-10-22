@@ -1,0 +1,124 @@
+{% from "_item.html" import tile, combo, rowinput with context %}
+{% macro hid() %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="rev" value="{{ rev }}">{% endmacro %}
+{% set base_url = url_for('edit', token=token) if token else url_for('view', filename=filename) %}
+{% set selid = sel.uid if sel else None %}
+{% if items_error %}
+<div class="flash error">Items are read-only for this character: {{ items_error }}</div>
+<p class="hint">The item bytes are kept exactly as they are. Nothing in the item list is changed when you save.</p>
+{% else %}
+{% for n in blk.notes %}<div class="flash error">{{ n }}</div>{% endfor %}
+{% for n in layout_problems %}<div class="flash error">Layout: {{ n }}</div>{% endfor %}
+<div class="inv-grid d2" id="invroot" data-act="{{ (url_for('edit', token=token) ~ '/items/') if token else '' }}" data-sel="{{ selid or '' }}" data-base="{{ base_url }}" data-mk="{{ mk.mk or 'base' }}">
+{% set mkq = mk.mk or 'base' %}
+{% macro dslot(slot, area, who='equip', lst=slots) -%}
+ <div class="dslot s{{ slot }}" style="grid-area:{{ area }}" data-slot="{{ slot }}"><small>{{ I.BODY_LOCS[slot] }}</small>{% if slot in lst %}{{ tile(lst[slot], token, '', selid) }}{% elif token %}<a class="slot-empty" href="{{ base_url }}?mk={{ mkq }}&dest={{ who }}:{{ slot }}#items" title="Create an item for {{ I.BODY_LOCS[slot] }}"></a>{% endif %}</div>
+{%- endmacro %}
+{% macro grid(page) -%}{% set g = grids[page] %}
+ <div class="invgrid" data-page="{{ g.key }}" style="grid-template-columns:repeat({{ g.w }},var(--cell));grid-template-rows:repeat({{ g.h }},var(--cell))">
+ {% for yy in range(g.h) %}{% for xx in range(g.w) %}{% if token and g.usable %}<a class="cell{% if g.free[yy][xx] %} free{% endif %}" href="{{ base_url }}?mk={{ mkq }}&dest={{ g.key }}&x={{ xx }}&y={{ yy }}#items" data-page="{{ g.key }}" data-x="{{ xx }}" data-y="{{ yy }}" style="grid-column:{{ xx + 1 }};grid-row:{{ yy + 1 }}" title="{{ g.label }} ({{ xx }},{{ yy }}) - create item here"></a>{% else %}<div class="cell" style="grid-column:{{ xx + 1 }};grid-row:{{ yy + 1 }}"></div>{% endif %}{% endfor %}{% endfor %}
+ {% for it in g.cells %}{{ tile(it, token, 'grid-column:' ~ (it.x + 1) ~ ' / span ' ~ it.w ~ ';grid-row:' ~ (it.y + 1) ~ ' / span ' ~ it.h, selid) }}{% endfor %}
+ </div>
+{%- endmacro %}
+{% set pages = grids.keys()|list %}
+ <div class="col d2col">
+  <div class="stone charpanel">
+   <div class="stone-h">{{ c.name }} <small>{{ c.class_name }} · level {{ c.get_stat('Level') }}</small></div>
+   <div class="d2doll" data-ws="1">
+    <div class="wstabs l"><button type="button" class="wst on" data-ws="1" title="Weapon set I">I</button><button type="button" class="wst" data-ws="2" title="Weapon set II (swap)">II</button></div>
+    <div class="wstabs r"><button type="button" class="wst on" data-ws="1">I</button><button type="button" class="wst" data-ws="2">II</button></div>
+    {% for slot, area in ((4,'rarm'),(11,'rarm'),(1,'head'),(2,'neck'),(5,'larm'),(12,'larm'),(3,'tors'),(6,'rrin'),(8,'belt'),(7,'lrin'),(10,'glov'),(9,'feet')) %}{{ dslot(slot, area) }}{% endfor %}
+   </div>
+   <div class="stone-sub">Inventory <small>10×4</small></div>
+   {% for p in pages if grids[p].key == 'inventory' %}{{ grid(p) }}{% endfor %}
+   <div class="goldline"><span class="goldicon" aria-hidden="true"></span> Gold <b>{{ c.get_stat('Gold') }}</b> <small>/ {{ R.max_gold(c.get_stat('Level')) }}</small></div>
+  </div>
+  <div class="stone beltpanel">
+   <div class="stone-h">Belt <small>{{ belt_cap }} slots ({{ belt_cap // 4 }} row{{ 's' if belt_cap > 4 }})</small></div>
+   <div class="belt d2belt" style="grid-template-rows:repeat({{ (belt_cap // 4) }}, var(--cell))">
+   {% for x in range(belt_cap) %}<div class="bslot" style="grid-row:{{ (belt_cap // 4) - (x // 4) }};grid-column:{{ x % 4 + 1 }}">{% if x in belt_slots %}{{ tile(belt_slots[x], token, '', selid) }}{% else %}<small>{{ x % 4 + 1 }}</small>{% endif %}</div>{% endfor %}
+   </div>
+  </div>
+  {% if merc_slots is not none %}
+  <div class="stone mercpanel">
+   <div class="stone-h">Mercenary <small>{{ merc_label or '' }}</small></div>
+   <div class="d2doll merc">
+   {% for slot, area in ((4,'rarm'),(1,'head'),(3,'tors'),(5,'larm')) %}{{ dslot(slot, area, 'merc', merc_slots) }}{% endfor %}
+   </div>
+  </div>
+  {% endif %}
+ </div>
+ <div class="col grow d2col">
+  <div class="invbar">
+   {% if token %}<a class="btn gold" href="{{ base_url }}?mk={{ mk.mk or 'runeword' }}#items">+ Create item</a>{% endif %}
+   <span class="hint">Hover for the tooltip · click an item to edit · right-click for actions · <kbd>Del</kbd> deletes the selected item · <kbd>Esc</kbd> deselects · click an empty cell to create an item there</span>
+  </div>
+  <div class="movebar" id="movebar" hidden>Moving <b id="move-name"></b> - click a free cell in the inventory, stash or cube. <button type="button" class="btn sm" id="move-cancel">Cancel (Esc)</button></div>
+  {% for p in pages if grids[p].key == 'stash' %}
+  <div class="stone stashpanel">
+   <div class="stashtabs"><span class="stab on">Personal</span><span class="stab off" title="Shared stash tabs live in the .d2i file, which the editor never touches">Shared</span><span class="stab off">Shared</span><span class="stab off">Shared</span></div>
+   {{ grid(p) }}
+   <div class="goldline"><span class="goldicon" aria-hidden="true"></span> Stash gold <b>{{ c.get_stat('StashedGold') }}</b> <small>/ {{ R.MAX_STASH_GOLD }}</small></div>
+  </div>
+  {% endfor %}
+  {% for p in pages if grids[p].key == 'cube' %}{% set g = grids[p] %}
+  <div class="stone cubepanel">
+   <div class="stone-h">Horadric Cube <small>3×4{% if not g.usable %} · this character has no cube{% endif %}</small></div>
+   {{ grid(p) }}
+  </div>
+  {% endfor %}
+ </div>
+ <div class="col detail-col">
+  {% if sel %}{% include "item_detail.html" %}{% else %}{% include "item_create.html" %}{% endif %}
+ </div>
+</div>
+
+{% if token %}
+<div class="ctxmenu" id="ctxmenu" role="menu" hidden>
+ <div class="ctx-title" id="ctx-title"></div>
+ <button type="button" role="menuitem" data-act="edit">Edit</button>
+ <button type="button" role="menuitem" data-act="move">Move…</button>
+ <button type="button" role="menuitem" data-act="duplicate">Duplicate</button>
+ <button type="button" role="menuitem" data-act="runeword">Make runeword…</button>
+ <button type="button" role="menuitem" data-act="delete" class="danger">Delete</button>
+</div>
+<form id="actform" method="post" hidden>{{ hid() }}<input type="hidden" name="page"><input type="hidden" name="x"><input type="hidden" name="y"><input type="hidden" name="sel"></form>
+{% endif %}
+
+<details class="panel"><summary class="panel-h">All items (list)</summary>
+<table class="tbl items">
+<tr><th>#</th><th>Item</th><th>Quality</th><th>Where</th><th>Details</th>{% if token %}<th></th>{% endif %}</tr>
+{% for page, g in grids.items() %}{% for it in g.cells %}
+<tr><td>{{ it.uid }}</td><td><a class="{{ it.qcls }}" href="?sel={{ it.uid }}#items">{{ it.title }}</a> <small>{{ it.sub }} {{ it.code }}</small>{% if it.children %}<br><small>in sockets: {{ it.children|join(', ') }}</small>{% endif %}</td><td>{{ it.qname }}</td><td>{{ it.where }}</td><td>{{ it.extra }}</td>{% if token %}<td><form method="post" action="{{ url_for('items_delete', token=token, uid=it.uid) }}" class="inline" onsubmit="return confirm('Delete this item from the staging copy?')">{{ hid() }}<button class="btn sm danger">Delete</button></form></td>{% endif %}</tr>
+{% endfor %}{% endfor %}
+{% for label, lst in (('Equipped', equipped), ('Belt', belt), ('Other', other), ('Mercenary', merc)) %}{% for it in lst %}
+<tr><td>{{ it.uid }}</td><td><a href="?sel={{ it.uid }}#items">{{ it.name }}</a> <small>{{ it.code }}</small>{% if it.children %}<br><small>in sockets: {{ it.children|join(', ') }}</small>{% endif %}</td><td></td><td>{{ it.where }}{% if label == 'Mercenary' %} (merc){% endif %}</td><td>{{ it.extra }}</td>{% if token %}<td><form method="post" action="{{ url_for('items_delete', token=token, uid=it.uid) }}" class="inline" onsubmit="return confirm('Delete this item from the staging copy?')">{{ hid() }}<button class="btn sm danger">Delete</button></form></td>{% endif %}</tr>
+{% endfor %}{% endfor %}
+</table>
+{% for label, lst in (('Corpse', corpse), ('Iron Golem', golem)) %}{% if lst %}
+<p><b>{{ label }} items (read-only):</b> {% for it in lst %}{{ it.name }}{% if it.extra %} ({{ it.extra }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+{% endif %}{% endfor %}
+</details>
+
+<details class="panel" id="additem"{% if results is not none %} open{% endif %}><summary class="panel-h">Item table search (all base items)</summary>
+<form method="get" action="{{ base_url }}#items" class="row wrap">
+<input name="q" value="{{ q }}" placeholder="name, code or type (e.g. potion of life, r33, gem, sword)" class="grow">
+<select name="cat"><option value="">all</option>{% for k, v in (('weapon','Weapons'),('armor','Armor'),('misc','Misc (potions, runes, gems, scrolls…)'),('quest','Quest items')) %}<option value="{{ k }}" {% if cat == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+<button class="btn">Search</button></form>
+{% if results is not none %}
+<p class="hint">{{ results|length }} result(s){% if results|length >= 200 %} (first 200 - refine the search){% endif %}. Added items are white (normal quality) and placed in the first free spot. For bonuses, superior, magic and better use "Create item".</p>
+<table class="tbl items"><tr><th>Item</th><th>Code</th><th>Type</th><th>Size</th><th>Add</th></tr>
+{% for r in results %}<tr><td>{{ r.name }}{% if r.tier != 'normal' %} <small>{{ r.tier }}</small>{% endif %}</td><td>{{ r.code }}</td><td>{{ r.type }}</td><td>{{ r.w }}×{{ r.h }}</td><td>
+{% if not r.ok %}<span class="muted">{{ r.why }}</span>
+{% elif token %}<form method="post" action="{{ url_for('items_add', token=token) }}" class="row wrap">{{ hid() }}<input type="hidden" name="code" value="{{ r.code }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="cat" value="{{ cat }}">
+<select name="page"><option value="inventory">Inventory</option><option value="stash">Stash</option>{% if blk.has_cube() and r.code != 'box' %}<option value="cube">Cube</option>{% endif %}</select>
+{% if r.stack %} qty <input name="quantity" type="number" min="1" max="{{ r.stack }}" value="{{ r.stack }}" class="n3">{% endif %}
+{% if r.sockets %} sockets <input name="sockets" type="number" min="0" max="{{ r.sockets }}" value="0" class="n2" title="max {{ r.sockets }} (item level 99; fewer at low item levels)">{% endif %}
+{% if not r.compact %} ilvl <input name="ilvl" type="number" min="1" max="99" value="{{ c.get_stat('Level') }}" class="n2">{% endif %}
+{% if r.cat in ('weapon', 'armor') %}<label class="chk"><input type="checkbox" name="ethereal" value="1"> eth</label>{% endif %}
+{% if r.quest %} <select name="qdiff">{% for d in range(3) %}<option value="{{ d }}">{{ D.DIFFICULTIES[d] }}</option>{% endfor %}</select>{% endif %}
+× <input name="count" type="number" min="1" max="40" value="1" class="n2"> <button class="btn">Add</button></form>
+{% else %}<span class="muted">open the character for editing to add</span>{% endif %}
+</td></tr>{% endfor %}</table>
+{% endif %}
+</details>
+{% endif %}
