@@ -1,4 +1,4 @@
-/* D2R Jamela Editor - minimal vanilla JS (tabs, skill detail, Max buttons). Works without it too. */
+/* D2R Jamella Editor - minimal vanilla JS (tabs, skill detail, Max buttons). Works without it too. */
 (function () {
   "use strict";
   var doc = document.documentElement;

@@ -1,13 +1,13 @@
-# D2R Jamela Editor
+# D2R Jamella Editor
 
 An **offline character editor for Diablo II: Resurrected** (single-player save format v105,
 patch 3.x incl. *Reign of the Warlock*). It runs as a small local web page on your own PC at
 `http://127.0.0.1:8765/` - nothing is uploaded anywhere and no other computer can connect to it.
 
-**Version 1.0.0** - Windows 10 / 11 - Python 3.11+ - MIT license
+**Version 1.0.1** - Windows 10 / 11 - Python 3.11+ - MIT license
 
 > **Disclaimer - please read.**
-> D2R Jamela Editor is an **unofficial fan-made tool**. It is **not affiliated with, endorsed
+> D2R Jamella Editor is an **unofficial fan-made tool**. It is **not affiliated with, endorsed
 > or supported by Blizzard Entertainment**. "Diablo" and "Diablo II: Resurrected" are trademarks
 > of Blizzard Entertainment, Inc.
 > - Use it for **offline / single-player characters only.** Using edited characters online
@@ -76,11 +76,11 @@ generated art (no game art).
 1. **Install Python** (see Requirements). Check it: open *Command Prompt* and type
    `py --version` or `python --version` - it should print 3.11 or newer.
 2. **Download the editor:**
-   - from the GitHub **Releases** page, download `D2R_Jamela_Editor-v1.0.0.zip`
-     (optionally check it against `SHA256SUMS.txt`: `certutil -hashfile D2R_Jamela_Editor-v1.0.0.zip SHA256`),
+   - from the GitHub **Releases** page, download `D2R_Jamella_Editor-v1.0.1.zip`
+     (optionally check it against `SHA256SUMS.txt`: `certutil -hashfile D2R_Jamella_Editor-v1.0.1.zip SHA256`),
      right-click the zip -> **Properties** -> tick **Unblock** if shown -> OK, then
-     **Extract All...** to a folder of your choice, e.g. `C:\Users\<you>\Documents\D2R_Jamela_Editor`;
-   - or clone it: `git clone https://github.com/scorchmuff1n/D2R_Jamela_Editor.git`.
+     **Extract All...** to a folder of your choice, e.g. `C:\Users\<you>\Documents\D2R_Jamella_Editor`;
+   - or clone it: `git clone https://github.com/scorchmuff1n/D2R_Jamella_Editor.git`.
 
    Do **not** put it inside the game folder or the save folder.
 3. **Double-click `run.bat`.** On the first run it:
@@ -93,7 +93,7 @@ generated art (no game art).
    Keep the black console window open while you use the editor; close it or press **Ctrl+C**
    in it to stop the editor. Later starts skip the setup and take a few seconds.
 4. *Optional:* double-click **`create_shortcut.bat`** to get one desktop shortcut
-   "D2R Jamela Editor" (with the editor icon) that starts `run.bat`. Delete the shortcut to undo.
+   "D2R Jamella Editor" (with the editor icon) that starts `run.bat`. Delete the shortcut to undo.
 
 ## First-run setup
 The first start opens the **Setup** page:
@@ -232,12 +232,12 @@ use). See [TESTING.md](TESTING.md).
 More details (save pipeline, item handling, file layout): [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
 ## Credits and license
-- **D2R Jamela Editor** - MIT License, (c) 2026 D2R Jamela Editor contributors - see [LICENSE](LICENSE).
+- **D2R Jamella Editor** - MIT License, (c) 2026 D2R Jamella Editor contributors - see [LICENSE](LICENSE).
 - Save-format code and template from **d2r-horadric-tools** (MIT); test characters from
   **halbu** (MIT) and **d2s-rs** (MIT); format knowledge cross-checked against d2s / d2rmm-d2s,
   d2savior and d2s-rs (MIT). Python packages: Flask, Werkzeug, Jinja2, ItsDangerous, Click,
   Blinker, MarkupSafe (BSD/MIT). Full list and license texts: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-- Named after Jamela, the Act 4 healer and merchant in the Pandemonium Fortress.
+- Named after Jamella, the Act 4 healer and merchant in the Pandemonium Fortress.
 - Diablo and Diablo II: Resurrected are trademarks of Blizzard Entertainment, Inc. This project
   is not affiliated with or endorsed by Blizzard Entertainment.
 

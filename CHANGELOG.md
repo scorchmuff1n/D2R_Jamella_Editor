@@ -1,7 +1,12 @@
 # Changelog
 
+## 1.0.1 - 2026-10-22
+- 1.0.1: corrected the name spelling to D2R Jamella Editor (two L's) everywhere: app title,
+  README and docs, launcher, desktop shortcut, banner / icon art and screenshots.
+  The GitHub repository is now `scorchmuff1n/D2R_Jamella_Editor` (the old URL redirects).
+
 ## 1.0.0 - 2026-10-22 - first public release
-- Public release of D2R Jamela Editor (formerly "D2R Hero Editor").
+- Public release of D2R Jamella Editor (formerly "D2R Hero Editor").
 - **Security hardening:** CSRF token now required on every form post (a post without a session
   was not refused before), cross-origin `Origin` / `Referer` posts refused, Host-header check
   against DNS rebinding, Content-Security-Policy and anti-framing headers, `SameSite=Strict`
@@ -23,7 +28,7 @@
   real layout. Warlock keeps a generated sigil (3.3 has no own Warlock select art).
 
 ## 0.3.4
-- Renamed to **D2R Jamela Editor** (settings folder `%LOCALAPPDATA%\D2RHeroEditor` kept).
+- Renamed to **D2R Jamella Editor** (settings folder `%LOCALAPPDATA%\D2RHeroEditor` kept).
 - Class portraits / avatars, magic-writing banner border, gold-brown / black theme with silver.
 
 ## 0.3.3

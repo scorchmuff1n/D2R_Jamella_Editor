@@ -15,7 +15,7 @@ import zlib
 sys.setrecursionlimit(5000)
 
 
-# [D2R Jamela Editor modification] original: from d2r_mod.build import DEFAULT_GAME_DIR
+# [D2R Jamella Editor modification] original: from d2r_mod.build import DEFAULT_GAME_DIR
 DEFAULT_GAME_DIR = r"C:\Program Files (x86)\Diablo II Resurrected"
 
 # TVFS uses LOWERCASE_MANIFEST; restore original D2R casing for pipeline compat

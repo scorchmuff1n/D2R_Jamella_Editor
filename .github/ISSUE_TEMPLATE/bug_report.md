@@ -4,7 +4,7 @@ about: Something does not work as expected
 labels: bug
 ---
 
-**Editor version** (bottom bar, e.g. v1.0.0):
+**Editor version** (bottom bar, e.g. v1.0.1):
 **Windows version:**
 **Python version** (`py --version`):
 **Game patch:**

@@ -21,7 +21,7 @@ def _app(env):
 
 
 def test_release_version():
-    assert __version__ == "1.0.0"
+    assert __version__ == "1.0.1"
 
 
 def test_loopback_only_and_debug_off():

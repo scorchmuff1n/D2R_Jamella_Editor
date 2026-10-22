@@ -25,5 +25,5 @@ Only the latest release receives fixes.
 ## Reporting a vulnerability
 Please do **not** open a public issue for security problems. Use GitHub's
 **"Report a vulnerability"** (Security -> Advisories) on the repository
-`https://github.com/scorchmuff1n/D2R_Jamela_Editor`, with steps to reproduce. You should get a
+`https://github.com/scorchmuff1n/D2R_Jamella_Editor`, with steps to reproduce. You should get a
 reply within a week. Please do not include your own save files unless asked.

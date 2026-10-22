@@ -1,5 +1,5 @@
 """v0.3.4: class portraits (runtime extraction + generated fallback), magic-writing banner border,
-gold / silver theme, rename to "D2R Jamela Editor". Synthetic data only - no game art."""
+gold / silver theme, rename to "D2R Jamella Editor". Synthetic data only - no game art."""
 import json
 import re
 import struct
@@ -21,7 +21,7 @@ CODES = ["ama", "sor", "nec", "pal", "bar", "dru", "ass", "war"]
 
 
 def test_version_and_name():
-    assert __version__.count(".") == 2 and APP_NAME == "D2R Jamela Editor"
+    assert __version__.count(".") == 2 and APP_NAME == "D2R Jamella Editor"
 
 
 # ------------------------------------------------------------------ portrait discovery
@@ -151,7 +151,7 @@ def test_banner_border_theme_and_name_on_pages(env):
         assert 'aria-hidden="true"' in html and "feGaussianBlur" in html
         assert f"/static/theme.css?v={__version__}" in html and f"/static/style.css?v={__version__}" in html
         assert html.index("style.css") < html.index("theme.css")                 # theme overrides
-        assert "D2R Jamela Editor" in html and "D2R Hero Editor" not in html
+        assert "D2R Jamella Editor" in html and "D2R Hero Editor" not in html
         assert f'alt="{APP_NAME} - offline character editor"' in html
     css = cl.get(f"/static/theme.css?v={__version__}", base_url=BASE).get_data(as_text=True)
     assert "--gold:#c9a45c" in css and "#4cc9ff" in css and "#9be8ff" in css

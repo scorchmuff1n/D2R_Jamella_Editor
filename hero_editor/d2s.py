@@ -1,4 +1,4 @@
-"""D2R .d2s (v105) parser / serializer used by D2R Jamela Editor.
+"""D2R .d2s (v105) parser / serializer used by D2R Jamella Editor.
 
 Design:
   * Sections are located at the fixed v105 offsets documented by halbu

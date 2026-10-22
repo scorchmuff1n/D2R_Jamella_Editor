@@ -1,6 +1,6 @@
 # Third-party notices and licenses
 
-D2R Jamela Editor itself is MIT-licensed (see `LICENSE`). It contains or uses the following
+D2R Jamella Editor itself is MIT-licensed (see `LICENSE`). It contains or uses the following
 third-party material. Nothing listed here is Blizzard Entertainment game data or art.
 
 ## 1. Included in this repository

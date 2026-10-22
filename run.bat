@@ -1,11 +1,11 @@
 @echo off
-rem D2R Jamela Editor launcher (Windows 10/11).
+rem D2R Jamella Editor launcher (Windows 10/11).
 rem First run: creates a private Python environment in .venv and installs the pinned packages
 rem from requirements.txt (needs internet once). Later runs start straight away.
 rem It installs nothing system-wide and never touches the game or your saves.
 setlocal
 cd /d "%~dp0"
-title D2R Jamela Editor
+title D2R Jamella Editor
 set "PY="
 where py >nul 2>nul
 if not errorlevel 1 (
@@ -42,7 +42,7 @@ if errorlevel 1 (
   if errorlevel 1 goto fail
   copy /y requirements.txt ".venv\installed.req" >nul
 )
-echo Starting D2R Jamela Editor - your browser opens http://127.0.0.1:8765/
+echo Starting D2R Jamella Editor - your browser opens http://127.0.0.1:8765/
 echo Keep this window open while you use the editor. Press Ctrl+C here to stop it.
 ".venv\Scripts\python.exe" -m hero_editor %*
 if errorlevel 1 (
