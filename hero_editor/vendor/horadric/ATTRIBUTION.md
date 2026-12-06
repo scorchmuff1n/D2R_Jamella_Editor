@@ -7,7 +7,7 @@
 | File here | Upstream path | Upstream SHA-256 | Changes |
 |---|---|---|---|
 | `save.py` | `d2r_chargen/save.py` | `14bb2acd902dae9cd2a2c0b7db3535efd185d7577d874f743efd52711e3fb873` | none |
-| `casc.py` | `d2r_mod/casc.py` | `30994dc3b8cf262dab85e5a0cbb59510d4bb3e28a94e2154d774d32c5048cc46` | `from d2r_mod.build import DEFAULT_GAME_DIR` replaced by a local constant; docstring note added |
+| `casc.py` | `d2r_mod/casc.py` | `30994dc3b8cf262dab85e5a0cbb59510d4bb3e28a94e2154d774d32c5048cc46` | `from d2r_mod.build import DEFAULT_GAME_DIR` replaced by a local constant; docstring note added; `_parse_tvfs` takes an optional `key_size` (read the Steam build's 20-byte CFT keys) |
 | `data/template.d2s` | `d2r_chargen/data/template.d2s` | `3b3636524b29f782fbebefcb6c5f672b54fdffea80953bcd29880ddd475fc8e3` | none |
 
 What D2R Jamella Editor (formerly D2R Hero Editor) uses from them:

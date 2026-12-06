@@ -11,6 +11,15 @@ game build: `experience.txt`, `charstats.txt`, `levels.txt`, `armor.txt`, `weapo
 only disables the feature that needs it. Without tables the character sheet uses bundled
 fallback numbers and the item editor is read-only.
 
+Two storage layouts are recognised (`hero_editor/gamedata.py`):
+- **Battle.net**: `.build.info` -> build config -> `Data/data/*.idx` + `data.NNN`, TVFS manifests
+  from the build config. Cache key = the build key.
+- **Steam** (no `.build.info`): `Data/NN-XXXXXXXX.data` (`NN` decimal bucket, `XXXXXXXX` hex file
+  number). Most hold raw, back-to-back BLTE blocks; a few are zlib-compressed TVFS manifests, one
+  per data build (the newest `data/global/dataversionbuild.txt` wins). There is no index: each
+  manifest CFT entry is a 16-byte key `EKey[9] + bucket[1] + file[1] + offset[5, BE]` followed by
+  the 4-byte encoded size. Cache key = `steam` + SHA-1 of the chosen manifest file.
+
 Optional art: skill icons (`data/hd/global/ui/spells/<class>/*skillicon.sprite`), item
 graphics (`data/hd/items/items.json` -> `data/hd/global/ui/items/...sprite`) and the classic
 character-select portraits (`data/global/ui/frontend/*.dc6`) are decoded to PNG into

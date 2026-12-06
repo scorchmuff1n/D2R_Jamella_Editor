@@ -8,9 +8,9 @@ Design (safety first):
     player list the next bytes MUST be the corpse list 'JM'; everything from
     there on (corpse, mercenary 'jf', golem 'kf', RotW follower 'lf' block) is
     kept verbatim as `rest` and is never modified by the editor.
-  * Anything the reader does not fully understand (ears, ground items, realm
-    data, gold objects, compact items with chronicle data, unknown stats,
-    non-zero padding) raises ItemParseError -> the item list is shown read-only
+  * Anything the reader does not fully understand (ears, ground items, gold
+    objects, compact items with chronicle data, unknown stats, non-zero
+    padding) raises ItemParseError -> the item list is shown read-only
     and the editor refuses item edits for that character.
   * Moving an item only rewrites its 18 location bits (mode/body/x/y/page).
   * New items are built by `build_item`, then re-read through the same reader;
@@ -19,12 +19,12 @@ Design (safety first):
 Bit layout implemented (cross-checked against d2rmm-d2s (dschu012 fork, MIT),
 d2savior (MIT) and d2r-horadric-tools (MIT); see TESTING.md):
   flags 32 | version 3 | mode 3 | body 4 | x 4 | y 4 | page 3 | code (Huffman, 4 chars)
-  compact: [quest difficulty, stat 356 bits, if quest && questdiffcheck] sockets-used 1
+  compact: [quest difficulty, stat 356 bits, if quest && questdiffcheck] realm 1 [+128]
            [chronicle -> unsupported] | adv-stash flag 1 [+8] | align
   full:    sockets-used 3 (quest: qdiff + 1) | guid 32 | ilvl 7 | quality 4 | gfx 1[+3] |
            class 1[+11] | quality data | [runeword 16] | [personal name 8-bit chars]
            | [tome/scroll 5 | body part 10 | normal charm 12 (normal quality only)]
-           | realm 1 | [armor: defense] | [armor/weapon: maxdur, dur if maxdur>0]
+           | realm 1 [+128] | [armor: defense] | [armor/weapon: maxdur, dur if maxdur>0]
            | qty flag 1 [+9] | [socketed: sockets 4] | [set: 5 list flags]
            | props 0x1FF | [set lists] | [runeword list] | [chronicle] | adv-stash 1 [+8] | align
 """
@@ -74,6 +74,7 @@ QUALITIES = {1: "Low quality", 2: "Normal", 3: "Superior", 4: "Magic", 5: "Set",
 STAT_GROUPS = {17: (18,), 48: (49,), 50: (51,), 52: (53,), 54: (55, 56), 57: (58, 59)}
 CUBE_CODE = "box"
 MAX_QTY_BITS = 9
+REALM_BITS = 128      # realm data block: every item of a Steam-build save carries one (kept verbatim)
 
 
 class ItemParseError(ValueError):
@@ -292,6 +293,7 @@ class Item:
     set_props: list = field(default_factory=list)   # one property list per set_mask bit
     rw_props: list | None = None
     chronicle: tuple | None = None   # raw chronicle words, preserved
+    realm: int | None = None         # realm data (REALM_BITS) if present, preserved
     adv: int | None = None           # advanced-stash stack size (8 bits) if present
     children: list["Item"] = field(default_factory=list)
     uid: int = 0                     # editor-side identity, not saved
@@ -454,7 +456,7 @@ def read_item(buf: bytes, byte_pos: int, t: ItemTables, child: bool = False) -> 
         if qbits:
             it.quest_difficulty = r.read(qbits)
         if r.read(1):
-            raise ItemParseError("items with realm data are not supported")
+            it.realm = r.read(REALM_BITS)
         if flags & F_CHRONICLE:
             raise ItemParseError("compact items with chronicle data are not supported")
     else:
@@ -485,7 +487,7 @@ def read_item(buf: bytes, byte_pos: int, t: ItemTables, child: bool = False) -> 
                 raise ItemParseError("personalized name not terminated")
             it.pname = bytes(name)
         if r.read(1):
-            raise ItemParseError("items with realm data are not supported")
+            it.realm = r.read(REALM_BITS)
         if info["c"] == "armor":
             s = t.stat(31)
             it.defense = r.read(s["b"]) - s["a"]
@@ -551,7 +553,7 @@ def encode_item(t: ItemTables, it: Item) -> bytes:
     if flags & F_COMPACT:
         if qbits:
             w.write(it.quest_difficulty or 0, qbits)
-        w.write(0, 1)
+        _write_realm(w, it.realm)
     else:
         filled = len(it.children) if it.children else it.socketed_count
         if qbits:
@@ -579,7 +581,7 @@ def encode_item(t: ItemTables, it: Item) -> bytes:
             for ch in it.pname:
                 w.write(ch, 8)
             w.write(0, 8)
-        w.write(0, 1)                                # realm data
+        _write_realm(w, it.realm)
         if info["c"] == "armor":
             s = t.stat(31)
             w.write((it.defense or 0) + s["a"], s["b"])
@@ -622,6 +624,12 @@ def encode_item(t: ItemTables, it: Item) -> bytes:
     return w.to_bytes()
 
 
+def _write_realm(w: "BitWriter", realm: int | None) -> None:
+    w.write(0 if realm is None else 1, 1)
+    if realm is not None:
+        w.write(realm, REALM_BITS)
+
+
 def reencode(t: ItemTables, it: Item) -> Item:
     """Re-encode an edited item and prove it reads back with the same fields."""
     raw = encode_item(t, it)
@@ -631,7 +639,7 @@ def reencode(t: ItemTables, it: Item) -> Item:
     if end != len(data) or back.raw != raw:
         raise ItemEditError("internal check failed: the edited item does not read back")
     for k in ("code", "quality", "qdata", "props", "set_props", "rw_props", "sockets", "quantity", "class_affix",
-              "defense", "max_dur", "dur", "flags", "rw_id", "mode", "body", "x", "y", "page"):
+              "defense", "max_dur", "dur", "flags", "rw_id", "mode", "body", "x", "y", "page", "realm"):
         if getattr(back, k) != getattr(out, k):
             raise ItemEditError(f"internal check failed: '{k}' does not read back as written")
     back.uid = it.uid

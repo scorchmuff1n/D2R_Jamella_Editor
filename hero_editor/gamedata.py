@@ -1,9 +1,11 @@
 """Read-only extraction of the few game tables the editor needs.
 
-Source: the user's own D2R install (CASC storage) via the vendored, read-only
-horadric CASC reader. Nothing is ever written to the game folder: files are
-read into memory, parsed, and only the derived numbers/names are cached as JSON
-under the editor's own data folder, keyed by the CASC build key.
+Source: the user's own D2R install via the vendored, read-only horadric CASC
+reader: the Battle.net layout (.build.info, Data/data/*.idx + data.NNN) or the
+Steam layout (no .build.info; Data/NN-XXXXXXXX.data with zlib TVFS manifests).
+Nothing is ever written to the game folder: files are read into memory, parsed,
+and only the derived numbers/names are cached as JSON under the editor's own
+data folder, keyed by the CASC build key.
 
 If extraction is unavailable, a minimal fallback is used:
   * experience thresholds + class base stats: numeric tables that ship inside
@@ -13,10 +15,12 @@ If extraction is unavailable, a minimal fallback is used:
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import os
 import re
+import zlib
 from pathlib import Path
 
 from . import itemtables as _it
@@ -182,18 +186,119 @@ def _ensure_not_inside(path: Path, game_dir: Path) -> None:
         raise ExtractionError("refusing to place editor data inside the game folder")
 
 
-def build_key(game_dir: str | os.PathLike) -> str:
+# ---- Steam layout. Data/NN-XXXXXXXX.data (NN decimal bucket, XXXXXXXX hex file number) hold
+# raw BLTE blocks; a few of them are instead zlib-compressed TVFS manifests (one per data build).
+# There are no .idx files: the 16-byte key of each manifest entry is EKey[9] + bucket[1] +
+# file[1] + offset[5, big-endian], and the 4 bytes after it are the encoded (BLTE) size.
+_STEAM_RE = re.compile(r"(\d{2})-([0-9a-f]{8})\.data", re.I)
+_STEAM_KEY = 20
+_steam_memo: dict = {}
+
+
+def _steam_data_dir(game_dir: str) -> str | None:
+    for sub in ("data", "Data"):
+        d = os.path.join(game_dir, sub)
+        if os.path.isdir(d):
+            return d
+    return None
+
+
+def _steam_read(data_dir: str, key: bytes) -> bytes:
+    name = f"{key[9]:02d}-{key[10]:08x}.data"
+    off, size = int.from_bytes(key[11:16], "big"), int.from_bytes(key[16:20], "big")
+    with open(os.path.join(data_dir, name), "rb") as f:
+        f.seek(off)
+        blob = f.read(size)
+    if len(blob) != size:
+        raise ValueError(f"{name}: short read at 0x{off:x}")
+    return _casc._decompress_blte(blob)
+
+
+def _steam_load_manifest(path: str) -> tuple[bytes, dict[str, bytes]] | None:
+    """(compressed bytes, {path: 20-byte key}) if the file is a zlib TVFS manifest, else None."""
+    with open(path, "rb") as f:
+        head = f.read(2)
+        if len(head) < 2 or head[0] != 0x78 or (head[0] << 8 | head[1]) % 31:
+            return None
+        raw = head + f.read()
     try:
-        return _casc._parse_build_info(str(game_dir))
+        tvfs = zlib.decompressobj().decompress(raw)
+    except zlib.error:
+        return None
+    if tvfs[:4] != b"TVFS":
+        return None
+    return raw, _casc._parse_tvfs(tvfs, key_size=_STEAM_KEY)
+
+
+def _steam_manifest(game_dir: str) -> tuple[str, str] | None:
+    """(build key, manifest path) of a Steam-layout install, or None. The newest data build wins
+    (data/global/dataversionbuild.txt); remembered until the data files change."""
+    data_dir = _steam_data_dir(game_dir)
+    if not data_dir:
+        return None
+    try:
+        names = sorted(n for n in os.listdir(data_dir) if _STEAM_RE.fullmatch(n))
+        sig = (data_dir, tuple((n, st.st_size, st.st_mtime_ns)
+                               for n in names for st in [os.stat(os.path.join(data_dir, n))]))
+    except OSError:
+        return None
+    if not names:
+        return None
+    if sig in _steam_memo:
+        return _steam_memo[sig]
+    best = None
+    for n in names:
+        path = os.path.join(data_dir, n)
+        try:
+            got = _steam_load_manifest(path)
+        except (OSError, ValueError):
+            continue
+        if not got:
+            continue
+        raw, files = got
+        build = 0
+        try:
+            dv = files.get("data/global/dataversionbuild.txt")
+            build = int(_steam_read(data_dir, dv).strip() or 0) if dv else 0
+        except (OSError, ValueError):
+            pass
+        rank = (build, n)
+        if best is None or rank > best[0]:
+            best = (rank, "steam" + hashlib.sha1(raw).hexdigest(), path)
+    result = (best[1], best[2]) if best else None
+    _steam_memo.clear()
+    _steam_memo[sig] = result
+    return result
+
+
+def build_key(game_dir: str | os.PathLike) -> str:
+    game_dir = str(game_dir)
+    try:
+        return _casc._parse_build_info(game_dir)
     except FileNotFoundError as e:
-        raise ExtractionError(f"no .build.info in {game_dir}: is this the D2R install folder?") from e
+        steam = _steam_manifest(game_dir)
+        if steam:
+            return steam[0]
+        raise ExtractionError(f"no D2R game data in {game_dir} (neither .build.info nor Steam "
+                              "data/*.data files): is this the folder that contains D2R.exe?") from e
     except Exception as e:  # noqa: BLE001
         raise ExtractionError(f"cannot read .build.info: {e}") from e
+
+
+def is_steam_layout(game_dir: str | os.PathLike) -> bool:
+    return not os.path.isfile(os.path.join(str(game_dir), ".build.info")) and \
+        _steam_manifest(str(game_dir)) is not None
 
 
 def read_casc_files(game_dir: str | os.PathLike, wanted) -> dict[str, bytes]:
     """Return {tvfs_path: bytes} for paths where wanted(path) is True. Read-only."""
     game_dir = str(game_dir)
+    if is_steam_layout(game_dir):
+        s = CascSession(game_dir)
+        try:
+            return {p: s.read(p) for p in s.paths() if wanted(p)}
+        except Exception as e:  # noqa: BLE001
+            raise ExtractionError(f"Steam data read failed: {e}") from e
     data_dir = os.path.join(game_dir, "data", "data")
     try:
         config = _casc._parse_build_config(game_dir)
@@ -221,6 +326,10 @@ class CascSession:
 
     def __init__(self, game_dir: str | os.PathLike):
         self.game_dir = str(game_dir)
+        self.steam = is_steam_layout(self.game_dir)
+        if self.steam:
+            self._init_steam()
+            return
         self.data_dir = os.path.join(self.game_dir, "data", "data")
         try:
             config = _casc._parse_build_config(self.game_dir)
@@ -245,15 +354,29 @@ class CascSession:
         if not self.files:
             raise ExtractionError("no TVFS manifest found in the CASC build config")
 
+    def _init_steam(self) -> None:
+        self.data_dir = _steam_data_dir(self.game_dir)
+        try:
+            _, path = _steam_manifest(self.game_dir)
+            _, files = _steam_load_manifest(path)
+        except Exception as e:  # noqa: BLE001
+            raise ExtractionError(f"Steam data read failed: {e}") from e
+        self.files = {p.lower(): k for p, k in files.items() if len(k) == _STEAM_KEY}
+        self.index = None
+        if not self.files:
+            raise ExtractionError("the Steam data manifest lists no files")
+
     def paths(self):
         return self.files.keys()
 
     def has(self, path: str) -> bool:
         ek = self.files.get(path.lower())
-        return ek is not None and ek in self.index
+        return ek is not None and (self.steam or ek in self.index)
 
     def read(self, path: str) -> bytes:
         ek = self.files.get(path.lower())
+        if ek is not None and self.steam:
+            return _steam_read(self.data_dir, ek)
         if ek is None or ek not in self.index:
             raise KeyError(path)
         a, off, size = self.index[ek]

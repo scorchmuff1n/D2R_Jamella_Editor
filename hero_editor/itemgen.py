@@ -1026,7 +1026,8 @@ def unsocket_at(T: ItemTables, parent: I.Item, index: int) -> tuple[I.Item, I.It
 
 
 def duplicate(T: ItemTables, it: I.Item, rng: random.Random | None = None) -> I.Item:
-    """A copy with fresh GUIDs (socketed items included), unplaced."""
+    """A copy with fresh GUIDs (socketed items included), unplaced. Realm data is dropped
+    (it looks like a per-item identity; items the editor builds carry none either)."""
     rng = rng or random.Random(secrets.randbits(64))
     if not it.exact:
         raise ItemEditError("this item uses fields the editor cannot re-encode; it cannot be duplicated")
@@ -1035,6 +1036,7 @@ def duplicate(T: ItemTables, it: I.Item, rng: random.Random | None = None) -> I.
         y = x.copy(children=[I.reencode(T, fresh(k)) for k in x.children])
         if not y.compact and y.guid is not None:
             y.guid = rng.getrandbits(32)
+        y.realm = None
         return y
     new = fresh(it).with_location(I.MODE_STORED, 0, 0, 0, I.PAGE_INVENTORY)
     return I.reencode(T, new)
