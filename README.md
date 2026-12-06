@@ -67,7 +67,7 @@ generated art (no game art).
 - **Python 3.11 or newer** from **[python.org](https://www.python.org/downloads/windows/)**.
   During install tick **"Add python.exe to PATH"**. (The Microsoft Store "python" shortcut
   that opens the Store is not enough.)
-- **Diablo II: Resurrected** installed (Battle.net), patch 3.x, so the editor can read item and
+- **Diablo II: Resurrected** installed (Battle.net or Steam), patch 3.x, so the editor can read item and
   skill tables. Without the game the character sheet still works, but the item editor is off.
 - Internet **once**, on the first start, to download the editor's Python packages (Flask and its
   helpers, pinned in `requirements.txt`) into a private folder next to the editor.
@@ -100,7 +100,7 @@ The first start opens the **Setup** page:
 
 | Field | Default | Example |
 |---|---|---|
-| Game install folder (read only) | `C:\Program Files (x86)\Diablo II Resurrected` | `D:\Games\Diablo II Resurrected` |
+| Game install folder (read only) | `C:\Program Files (x86)\Diablo II Resurrected` | `D:\Games\Diablo II Resurrected`, Steam: `C:\Program Files (x86)\Steam\steamapps\common\Diablo II Resurrected` |
 | Save folder | `%USERPROFILE%\Saved Games\Diablo II Resurrected` | `C:\Users\<you>\Saved Games\Diablo II Resurrected` |
 
 - Paste folder paths **without quotes** (Windows "Copy as path" adds quotes; the editor strips
@@ -181,7 +181,7 @@ Your characters in `Saved Games` and the game itself are not touched by uninstal
 | **"Save folder not found"** | Use the folder that contains your `.d2s` files (default `C:\Users\<you>\Saved Games\Diablo II Resurrected`; start the game once offline so it exists), without quotes. If OneDrive moved *Saved Games*, the path may be under `C:\Users\<you>\OneDrive\...`. |
 | Item editor disabled / "fallback" game data | Use the folder that contains `D2R.exe`, without quotes, e.g. `C:\Program Files (x86)\Diablo II Resurrected`. Press **Re-read game data** on Characters afterwards. |
 | Page looks broken or old after an update | Press **Ctrl+F5** in the browser. |
-| **Art extraction fails** / icons stay as letters | Optional feature. Make sure the game folder is right and the game is patched/installed completely (Battle.net -> Scan and Repair), then Setup -> *Extract game art now* and Ctrl+F5. Setup shows the reason. Everything else works without art. |
+| **Art extraction fails** / icons stay as letters | Optional feature. Make sure the game folder is right and the game is patched/installed completely (Battle.net -> Scan and Repair; Steam -> Properties -> Installed Files -> Verify integrity), then Setup -> *Extract game art now* and Ctrl+F5. Setup shows the reason. Everything else works without art. |
 | "D2R.exe is running - close Diablo II: Resurrected before saving" | Close the game completely, then Save again. |
 | "the save changed on disk since it was loaded" | The game saved the character after you opened it. Press **Reload** and redo the edit. |
 | Character shows "cannot read" | Only v105 saves (D2R patch 3.x) are supported; the file is left alone. |

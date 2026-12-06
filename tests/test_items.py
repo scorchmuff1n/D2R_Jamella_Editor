@@ -369,3 +369,23 @@ def test_icon_sizes():
     assert sizes == [16, 32, 48, 64, 128, 256]
     png = (Path(__file__).parents[1] / "hero_editor" / "static" / "icon.png").read_bytes()
     assert png[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", png[16:24]) == (256, 256)
+
+
+# ------------------------------------------------------------------ realm data (Steam-build saves)
+REALM = 0x7B4F74D1F28E0B13CA79F0F24B3B8393          # 128 arbitrary bits
+
+
+@pytest.mark.parametrize("code", ["hp1", "buc"])     # compact potion, full item (shield)
+def test_items_with_realm_data_read_and_round_trip(T, code):
+    from hero_editor import itemgen as IG
+    it = I.build_item(T, code)
+    with_realm = I.reencode(T, it.copy(realm=REALM))
+    assert len(with_realm.raw) * 8 >= len(it.raw) * 8 + I.REALM_BITS
+    back, end = I.read_item(with_realm.raw, 0, T)
+    assert end == len(with_realm.raw) and back.realm == REALM and back.exact
+    assert I.encode_item(T, back) == with_realm.raw                     # bit-exact
+    lst = b"JM" + struct.pack("<H", 2) + with_realm.raw + it.raw + b"JM\x00\x00"
+    items, pos = I.read_list(lst, 0, T)
+    assert [x.realm for x in items] == [REALM, None] and lst[pos:pos + 2] == b"JM"
+    dup = IG.duplicate(T, back)
+    assert dup.realm is None and I.read_item(dup.raw, 0, T)[0].realm is None

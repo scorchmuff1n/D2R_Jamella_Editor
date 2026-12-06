@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+- **Steam installs** are now read too (game tables and game art). The Steam build has no
+  `.build.info` and no `.idx` files: its `Data` folder holds `NN-XXXXXXXX.data` files with raw
+  BLTE blocks plus zlib-compressed TVFS manifests whose keys carry the file location. The newest
+  data build (`dataversionbuild.txt`) is used. Battle.net installs are read as before.
+- Clearer message when the game folder holds neither layout; the art button shows the real reason.
+- **Items with realm data** are read and kept bit-exact. Steam-build saves carry a 128-bit
+  realm block on every item, so their item lists were read-only before ("items with realm data
+  are not supported"). Duplicated items get no realm data, like items the editor creates.
+
 ## 1.0.1 - 2026-10-22
 - 1.0.1: corrected the name spelling to D2R Jamella Editor (two L's) everywhere: app title,
   README and docs, launcher, desktop shortcut, banner / icon art and screenshots.

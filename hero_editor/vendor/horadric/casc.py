@@ -1,8 +1,9 @@
 """Pure Python CASC reader for D2R. Extracts moddable files to vanilla/.
 
 Vendored from crabsmadethis/d2r-horadric-tools (MIT) @ 87a100de, file d2r_mod/casc.py.
-Only change: the DEFAULT_GAME_DIR import from d2r_mod.build was replaced by a
-local constant. This module only READS game files (open(..., "rb"/"r")).
+Changes: the DEFAULT_GAME_DIR import from d2r_mod.build was replaced by a
+local constant; _parse_tvfs got an optional key_size argument (Steam builds).
+This module only READS game files (open(..., "rb"/"r")).
 """
 
 import glob
@@ -216,12 +217,16 @@ def _read_blte(data_dir: str, archive_idx: int, offset: int, enc_size: int) -> b
     return _decompress_blte(blte_data)
 
 
-def _parse_tvfs(data: bytes) -> dict[str, bytes]:
+def _parse_tvfs(data: bytes, key_size: int | None = None) -> dict[str, bytes]:
     """Parse a TVFS manifest. Returns {path: ekey_9_bytes}."""
     if data[:4] != b"TVFS":
         raise ValueError("Not a TVFS block")
 
     ekey_size = data[6]
+    # [D2R Jamella Editor modification] optional: take key_size bytes of each CFT entry
+    # instead of the header's EKey size (Steam builds: 16-byte key + 4-byte encoded size)
+    if key_size is not None:
+        ekey_size = key_size
     flags = struct.unpack_from(">I", data, 8)[0]
     path_table_offset = struct.unpack_from(">I", data, 0x0C)[0]
     path_table_size = struct.unpack_from(">I", data, 0x10)[0]

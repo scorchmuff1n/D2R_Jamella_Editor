@@ -98,9 +98,10 @@ def create_app(settings: Settings | None = None, tasklist_runner=None) -> Flask:
         return g._art
 
     def _start_art(force=False) -> str:
-        key = _art_key()
-        if not key:
-            return "no D2R install found in the game folder (.build.info missing)"
+        try:
+            key = G.build_key(S().game_dir)
+        except G.ExtractionError as e:
+            return str(e)
         if not force and GA.load_manifest(S().cache_dir, key):
             return "already extracted"
         t = GD().t

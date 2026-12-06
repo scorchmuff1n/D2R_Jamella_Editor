@@ -3,7 +3,7 @@ import stat
 
 import pytest
 
-from casc_fixture import BUILD_KEY, build_fake_install, synthetic_tables
+from casc_fixture import BUILD_KEY, build_fake_install, build_fake_steam_install, synthetic_tables
 from conftest import tree_hashes
 from hero_editor import gamedata as G
 
@@ -120,3 +120,40 @@ def test_extract_without_item_files_keeps_other_tables(tmp_path):
     gd = G.GameData(t)
     assert gd.item_tables is None and gd.item_tables_error
     assert G.GameData().item_tables is None
+
+
+# ------------------------------------------------------------------ Steam layout (no .build.info)
+def test_extract_from_synthetic_steam_install_readonly(tmp_path):
+    old = synthetic_tables()
+    old["data/global/excel/charstats.txt"] = old["data/global/excel/charstats.txt"].replace(b"Warlock\t19", b"Warlock\t77")
+    game = build_fake_steam_install(tmp_path / "game", old_files=old)
+    before = tree_hashes(game)
+    _make_readonly(game)
+    try:
+        key = G.build_key(game)
+        t = G.extract(game, tmp_path / "cache")
+    finally:
+        _make_writable(game)
+    assert tree_hashes(game) == before
+    assert key.startswith("steam") and t["build_key"] == key
+    assert t["class_stats"]["Warlock"]["str"] == 19          # the newer data build, not the older manifest
+    assert t["waypoint_names"]["3"] == "Synthetic Wood"
+    assert t["quest_names"] == {"1-3": "Synthetic Quest A1S3"}
+    assert G.load_cache(tmp_path / "cache", key) == t
+
+
+def test_casc_session_on_steam_install(tmp_path):
+    game = build_fake_steam_install(tmp_path / "game")
+    s = G.CascSession(game)
+    assert s.steam and s.has("data/global/excel/levels.txt") and s.has("DATA/Global/Excel/Levels.txt")
+    assert s.read("data/global/excel/unrelated.txt") == b"x\ty\r\n1\t2"
+    assert not s.has("data/global/excel/nope.txt")
+    with pytest.raises(KeyError):
+        s.read("data/global/excel/nope.txt")
+
+
+def test_build_key_names_both_layouts_when_nothing_found(tmp_path):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "00-00000001.data").write_bytes(b"BLTE" + bytes(20))   # blobs only, no manifest
+    with pytest.raises(G.ExtractionError, match="neither .build.info nor Steam"):
+        G.build_key(tmp_path)

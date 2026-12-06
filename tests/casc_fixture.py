@@ -1,11 +1,14 @@
 """Builds a tiny SYNTHETIC CASC install (no Blizzard data) that the vendored
 read-only reader can parse: .build.info, build config, one .idx, data.000
-with BLTE blobs, and a TVFS manifest. Table contents are made-up numbers."""
+with BLTE blobs, and a TVFS manifest. Table contents are made-up numbers.
+build_fake_steam_install builds the Steam layout instead (no .build.info, no .idx:
+data/NN-XXXXXXXX.data with raw BLTE blobs and zlib TVFS manifests)."""
 from __future__ import annotations
 
 import hashlib
 import json
 import struct
+import zlib
 from pathlib import Path
 
 BUILD_KEY = "0123456789abcdef0123456789abcdef"
@@ -19,8 +22,9 @@ def _blte(payload: bytes) -> bytes:
     return b"BLTE" + struct.pack(">I", 0) + b"N" + payload
 
 
-def _tvfs(entries: list[tuple[str, bytes]]) -> bytes:
-    """entries: (path, ekey9). Flat path table, one span per file."""
+def _tvfs(entries: list[tuple[str, bytes]], key_size: int = 9) -> bytes:
+    """entries: (path, CFT entry bytes: ekey9, or a Steam key16 + size4). Flat path table,
+    one span per file. key_size goes into the header's EKey size field."""
     hdr_size = 0x26
     path_tab = bytearray()
     vfs_tab = bytearray()
@@ -42,8 +46,8 @@ def _tvfs(entries: list[tuple[str, bytes]]) -> bytes:
     h[0:4] = b"TVFS"
     h[4] = 1
     h[5] = hdr_size
-    h[6] = 9
-    h[7] = 9
+    h[6] = key_size
+    h[7] = key_size
     struct.pack_into(">I", h, 8, 0)
     struct.pack_into(">I", h, 0x0C, p_off)
     struct.pack_into(">I", h, 0x10, len(path_tab))
@@ -110,4 +114,32 @@ def build_fake_install(root: Path, files: dict[str, bytes] | None = None) -> Pat
     cfg_dir.mkdir(parents=True)
     (cfg_dir / BUILD_KEY).write_text(
         f"# Build Configuration\nvfs-2 = {'ab' * 16} {vfs_ekey_full.hex()}\n")
+    return root
+
+
+def build_fake_steam_install(root: Path, files: dict[str, bytes] | None = None,
+                             old_files: dict[str, bytes] | None = None) -> Path:
+    """Steam layout. The current manifest (dataversionbuild 200) sits in 00-00000002.data; an
+    optional older one (build 100, old_files) in 00-00000003.data, so that a higher file
+    number alone must not win. Blobs go to bucket 10 (file name '10-...': decimal bucket)."""
+    data_dir = root / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    archive = bytearray()
+
+    def manifest(fs: dict[str, bytes], build: int) -> bytes:
+        fs = {**fs, "data/global/dataversionbuild.txt": str(build).encode()}
+        entries = []
+        for p, payload in fs.items():
+            blob = _blte(payload)
+            key = _ekey(f"{build}:{p}")[:9] + bytes([10, 1]) + len(archive).to_bytes(5, "big")
+            archive.extend(blob)
+            entries.append((p, key + struct.pack(">I", len(blob))))
+        return zlib.compress(_tvfs(entries, key_size=16)) + bytes(137)   # real ones have a trailer too
+
+    files = files if files is not None else synthetic_tables()
+    (data_dir / "00-00000002.data").write_bytes(manifest(files, 200))
+    if old_files is not None:
+        (data_dir / "00-00000003.data").write_bytes(manifest(old_files, 100))
+    (data_dir / "10-00000001.data").write_bytes(bytes(archive))
+    (root / "D2R.exe").write_bytes(b"")
     return root
